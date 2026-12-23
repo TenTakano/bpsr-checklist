@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { storeWithCharacter } from '../test/fixtures'
+import { ALL_TASKS_WEEKDAY, storeWithCharacter } from '../test/fixtures'
 import { STORAGE_KEY } from '../store/persistence'
 import { EXPORT_VERSION, INVALID_JSON_MESSAGE } from '../store/backup'
 import { SAVE_ERROR_MESSAGE } from '../store/StoreProvider'
@@ -28,6 +28,7 @@ const renderWithContext = (overrides: Partial<StoreContextValue> = {}) => {
     store: storeWithCharacter(),
     status: 'ok',
     message: null,
+    gameWeekday: ALL_TASKS_WEEKDAY,
     dispatch,
     ...overrides,
   }

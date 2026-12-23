@@ -41,3 +41,7 @@ export const getCurrentWeeklyPeriodStart = (now: Date): string => {
   }
   return fromJstShifted(shiftedStart).toISOString()
 }
+
+// The game day rolls over at the daily reset, not at midnight.
+export const getGameWeekday = (now: Date): number =>
+  mostRecentJstHourInstant(now, DAILY_RESET_HOUR_JST).getUTCDay()

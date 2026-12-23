@@ -32,3 +32,8 @@ export const splitTaskLabel = (label: string): SplitTaskLabel => {
   }
   return { primary: label, note: null }
 }
+
+const WEEKDAY_NAMES = ['日', '月', '火', '水', '木', '金', '土']
+
+export const formatAvailableWeekdays = (weekdays: number[]): string =>
+  `${weekdays.map((weekday) => WEEKDAY_NAMES[weekday]).join('・')}のみ`

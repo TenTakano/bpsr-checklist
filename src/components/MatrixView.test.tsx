@@ -12,6 +12,7 @@ import { DAILY_TASKS, WEEKLY_TASKS } from '../data/projectTasksResolver'
 import { getTaskLabel, splitTaskLabel } from '../data/taskLabel'
 import { getUnavailableTaskIds } from '../domain/unavailableTasks'
 import {
+  ALL_TASKS_WEEKDAY,
   DEFAULT_CHARACTER,
   emptyStore,
   storeWithCharacter,
@@ -37,7 +38,7 @@ if (COUNTER_TASK_MAX <= 1) {
 }
 
 const SHOWN_WEEKLY_TASK_COUNT =
-  WEEKLY_TASKS.length - getUnavailableTaskIds({}).size
+  WEEKLY_TASKS.length - getUnavailableTaskIds({}, ALL_TASKS_WEEKDAY).size
 
 const CHARACTER_NAME = DEFAULT_CHARACTER.name
 const CHARACTER_ID = DEFAULT_CHARACTER.id
@@ -48,6 +49,7 @@ const renderWithContext = (overrides: Partial<StoreContextValue> = {}) => {
     store: emptyStore(),
     status: 'ok',
     message: null,
+    gameWeekday: ALL_TASKS_WEEKDAY,
     dispatch,
     ...overrides,
   }
@@ -69,6 +71,7 @@ const StatefulMatrixView = ({ initialStore }: { initialStore: Store }) => {
     store,
     status: 'ok',
     message: null,
+    gameWeekday: ALL_TASKS_WEEKDAY,
     dispatch,
   }
   return (

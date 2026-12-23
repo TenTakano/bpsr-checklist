@@ -21,6 +21,10 @@
 
 `category` という名前は既存の `TaskCategory` 型（`src/data/taskLookup.ts`）の語彙に合わせたものです。Issue #91 でリセット周期を扱う設計が入る際、このフィールドはその設計へ統合・改名される可能性があります。
 
+## 曜日限定タスク
+
+実施できる曜日が限られるタスクは `availableWeekdays`（0=日 … 6=土）を指定する。曜日は日次リセット（JST 5:00）で切り替わり、対象外の日は行を表示せず集計にも含めない。表示設定の一覧には曜日に関係なく表示する。
+
 ## 回帰レイドの統合表示
 
 S1〜S3 の回帰レイドは、個別の 3 行（`s1_raid` / `s2_raid` / `s3_raid`）と統合した 1 行（`regression_raid`）の両方をプロジェクトタスクとして定義し、設定（`isRegressionRaidMerged`、既定は個別）で選んだ側だけを表示する。
@@ -38,7 +42,7 @@ resolver（`projectTasksResolver.ts`）はフォールバック計算を一切�
 
 ## category 一致検証
 
-`upstreamIds` が非空のエントリについて、明示された `category` は `upstreamIds` から解決されるカテゴリ（daily/weekly）と一致している必要があります。不一致の場合は検証エラーになります。
+`upstreamIds` が非空のエントリについて、明示された `category` は `upstreamIds` から解決されるカテゴリ（daily/weekly）と一致している必要があります。不一致の場合は検証エラーになります。ただし、`availableWeekdays` を持つエントリは、upstream が weekly のタスクを `category: 'daily'` にできます。
 
 `upstreamIds` に存在しない id（upstream に実在しない id）が含まれる要素は、一致判定から除外されます。存在しない upstreamId の検出は resolver 側の参照整合性チェック（後述）の責務であり、category 一致検証では「不一致」として誤検出しません。
 

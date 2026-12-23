@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import { DAILY_TASKS, WEEKLY_TASKS } from './data/projectTasksResolver'
 import { getTaskLabel } from './data/taskLabel'
-import { RECOVERED_MESSAGE } from './store/StoreProvider'
+import {
+  RECOVERED_MESSAGE,
+  RESET_EVALUATION_INTERVAL_MS,
+} from './store/StoreProvider'
 import { STORAGE_KEY } from './store/persistence'
 
 describe('App', () => {
@@ -233,6 +236,42 @@ describe('App / 回帰レイドのまとめ表示', () => {
     await closeSettings()
     expect(screen.queryByTitle(mergedLabel)).not.toBeInTheDocument()
     expect(weeklySummary()).toHaveTextContent(`1 / ${separateTotal}`)
+  })
+})
+
+describe('App / 曜日限定タスク', () => {
+  it('開いたまま5:00をまたぐと行と分母が変わり、表示設定には常に出る', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-02-06T04:59:30+09:00'))
+    render(<App />)
+    const [hunt, dance] = ['guild_hunt', 'guild_dance'].map((id) =>
+      getTaskLabel(DAILY_TASKS.find((task) => task.id === id)!),
+    )
+    const expectShown = (shown: string[]) => {
+      for (const label of [hunt, dance]) {
+        expect(screen.queryByTitle(label) !== null).toBe(shown.includes(label))
+      }
+      expect(
+        screen.getByRole('progressbar', { name: 'デイリーの全体進捗' })
+          .nextElementSibling,
+      ).toHaveTextContent(`0 / ${DAILY_TASKS.length - 2 + shown.length}`)
+    }
+    const moveClockTo = (jst: string) => {
+      vi.setSystemTime(new Date(jst))
+      act(() => {
+        vi.advanceTimersByTime(RESET_EVALUATION_INTERVAL_MS)
+      })
+    }
+
+    expectShown([])
+    fireEvent.click(screen.getByRole('button', { name: '設定を開く' }))
+    expect(screen.getByLabelText(`${hunt} 金・土・日のみ`)).toBeChecked()
+    expect(screen.getByLabelText(`${dance} 金のみ`)).toBeChecked()
+
+    moveClockTo('2026-02-06T05:00:00+09:00')
+    expectShown([hunt, dance])
+    moveClockTo('2026-02-07T05:00:00+09:00')
+    expectShown([hunt])
   })
 })
 
