@@ -30,7 +30,7 @@ export const PROJECT_TASKS = [
     category: 'daily',
     label: '🏹 Guild Hunt (Clear x2)',
     color: 'orange',
-    maxProgress: 3,
+    maxProgress: 2,
     optional: false,
     availableWeekdays: [5, 6, 0],
   },
