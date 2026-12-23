@@ -6,7 +6,7 @@ import {
   FORBIDDEN_IDENTIFIER_KEYS,
   TaskSchema,
   UpstreamTasksDocumentSchema,
-  type Task,
+  type UpstreamTask,
   type UpstreamTasksDocument,
 } from '../src/data/taskSchema.ts'
 
@@ -107,7 +107,10 @@ function findTaskArrayLiteral(
   return found
 }
 
-function extractTaskList(sourceFile: ts.SourceFile, section: Section): Task[] {
+function extractTaskList(
+  sourceFile: ts.SourceFile,
+  section: Section,
+): UpstreamTask[] {
   const declarationName = TASK_DECLARATION_NAMES[section]
   const arrayLiteral = findTaskArrayLiteral(sourceFile, declarationName)
 

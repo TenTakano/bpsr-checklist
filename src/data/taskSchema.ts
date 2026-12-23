@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { ResetCycle } from './resetConfig.ts'
 
 export const FORBIDDEN_IDENTIFIER_KEYS = new Set([
   '__proto__',
@@ -27,10 +28,14 @@ export const TaskSchema = z.strictObject({
   color: z.string().min(1),
   maxProgress: z.number().int().positive(),
   optional: z.boolean(),
-  availableWeekdays: AvailableWeekdaysSchema.optional(),
 })
 
-export type Task = z.infer<typeof TaskSchema>
+export type UpstreamTask = z.infer<typeof TaskSchema>
+
+export type Task = UpstreamTask & {
+  resetCycle: ResetCycle
+  availableWeekdays?: number[]
+}
 
 export function findDuplicateIds<T>(
   items: T[],

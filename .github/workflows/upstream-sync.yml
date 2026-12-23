@@ -148,13 +148,14 @@ jobs:
             1. `git diff -- src/data/upstreamTasks.json` で変更内容を確認する
             2. 本家に新規タスクが追加された場合: `src/data/projectTasks.ts` の `PROJECT_TASKS` に要素を
                追加する。`ProjectTaskDefinitionSchema`（`src/data/projectTaskSchema.ts`）は
-               `strictObject` でフォールバックを持たないため、以下 7 フィールドすべてを明示指定する
+               `strictObject` でフォールバックを持たないため、以下 8 フィールドすべてを明示指定する
                こと（一部だけの追加はスキーマ検証・型検証で失敗する）:
                - `id`: 本家 id から `daily_`/`weekly_` プレフィックスを除いたもの
                - `upstreamIds`: `['<本家id>']`
                - `label` / `color` / `maxProgress` / `optional`: `src/data/upstreamTasks.json` の
                  対応するタスクエントリの値をそのままコピーする
                - `category`: 本家 id が `daily_` で始まれば `'daily'`、`weekly_` で始まれば `'weekly'`
+               - `resetCycle`: `category` と同じ値
                さらに `src/data/labels.ja.json` にはそのプロジェクト id をキーとして日本語訳を追加
                する。プロジェクト id が既存のプロジェクト id と衝突する場合は、衝突しない識別子を選ぶ。
                対訳は既存の書式（絵文字の踏襲、区切り記号「|」の前後で本文と注記を分ける表記）に合わ

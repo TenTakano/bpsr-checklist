@@ -14,6 +14,7 @@ const buildTask = (overrides: Partial<Task> = {}): Task => ({
   color: 'gold',
   maxProgress: 1,
   optional: false,
+  resetCycle: 'daily',
   ...overrides,
 })
 

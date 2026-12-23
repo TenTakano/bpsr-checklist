@@ -16,7 +16,7 @@ const upstreamDocument = UpstreamTasksDocumentSchema.parse(
 )
 
 // PROJECT_TASKS is the source of truth for label/color/maxProgress/optional/
-// category (every entry specifies them explicitly), so the expected Task[]
+// category/resetCycle (every entry specifies them explicitly), so the expected Task[]
 // here is built directly from PROJECT_TASKS. This keeps the test from
 // failing on routine upstream content changes (e.g. a label wording tweak)
 // while still catching id-mapping/categorization regressions in
@@ -30,6 +30,7 @@ for (const definition of PROJECT_TASKS) {
     color: definition.color,
     maxProgress: definition.maxProgress,
     optional: definition.optional,
+    resetCycle: definition.resetCycle,
     availableWeekdays:
       'availableWeekdays' in definition
         ? definition.availableWeekdays

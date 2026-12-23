@@ -14,6 +14,7 @@ export const ProjectTaskDefinitionSchema = z.strictObject({
   maxProgress: z.number().int().positive(),
   optional: z.boolean(),
   category: z.enum(['daily', 'weekly']),
+  resetCycle: z.enum(['daily', 'weekly']),
   availableWeekdays: AvailableWeekdaysSchema.optional(),
 })
 

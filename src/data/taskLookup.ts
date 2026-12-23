@@ -1,21 +1,11 @@
 import { DAILY_TASKS, WEEKLY_TASKS } from './projectTasksResolver'
+import type { ResetCycle } from './resetConfig'
 
 export type TaskCategory = 'daily' | 'weekly'
 
-type TaskCategoryResolver = (taskId: string) => TaskCategory | null
+const resetCycleByTaskId = new Map<string, ResetCycle>(
+  [...DAILY_TASKS, ...WEEKLY_TASKS].map((task) => [task.id, task.resetCycle]),
+)
 
-const buildTaskCategoryMap = (): Map<string, TaskCategory> => {
-  const map = new Map<string, TaskCategory>()
-  for (const task of DAILY_TASKS) {
-    map.set(task.id, 'daily')
-  }
-  for (const task of WEEKLY_TASKS) {
-    map.set(task.id, 'weekly')
-  }
-  return map
-}
-
-const taskCategoryMap = buildTaskCategoryMap()
-
-export const getTaskCategory: TaskCategoryResolver = (taskId) =>
-  taskCategoryMap.get(taskId) ?? null
+export const getTaskResetCycle = (taskId: string): ResetCycle | null =>
+  resetCycleByTaskId.get(taskId) ?? null
