@@ -4,6 +4,7 @@ import {
 } from '../data/resetConfig'
 import { getTaskCategory, type TaskCategory } from '../data/taskLookup'
 import { moveIdInOrder, resolveTaskOrderIds } from '../data/taskOrder'
+import { moveMergedRaidToFirstSeparateRaid } from '../domain/unavailableTasks'
 import type { Action } from './actions'
 import { MAX_CHARACTER_NAME_LENGTH, type Character } from './schema'
 import type { Store } from './types'
@@ -284,7 +285,14 @@ export const reducer = (store: Store, action: Action): Store => {
       if (action.merged === (store.isRegressionRaidMerged ?? false)) {
         return store
       }
-      return { ...store, isRegressionRaidMerged: action.merged }
+      const taskOrder =
+        action.merged && store.taskOrder !== undefined
+          ? {
+              ...store.taskOrder,
+              weekly: moveMergedRaidToFirstSeparateRaid(store.taskOrder.weekly),
+            }
+          : store.taskOrder
+      return { ...store, isRegressionRaidMerged: action.merged, taskOrder }
     }
   }
 }

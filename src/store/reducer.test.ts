@@ -317,6 +317,24 @@ describe('reducer / setRegressionRaidMerged', () => {
       reducer(merged, setRegressionRaidMerged(false)).isRegressionRaidMerged,
     ).toBe(false)
   })
+
+  it('places the merged raid where the first separate raid is in a saved order', () => {
+    for (const weekly of [
+      ['s2_raid', 'orb_store', 's1_raid', 's3_raid'],
+      ['s2_raid', 'orb_store', 's1_raid', 's3_raid', 'regression_raid'],
+    ]) {
+      const store = { ...emptyStore(), taskOrder: { daily: [], weekly } }
+      expect(
+        reducer(store, setRegressionRaidMerged(true)).taskOrder?.weekly,
+      ).toEqual([
+        'regression_raid',
+        's2_raid',
+        'orb_store',
+        's1_raid',
+        's3_raid',
+      ])
+    }
+  })
 })
 
 describe('reducer / evaluateResetState', () => {
