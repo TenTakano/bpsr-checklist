@@ -1,4 +1,4 @@
-import type { Character, ResetState, TaskOrder } from './schema'
+import type { Character, TaskOrder } from './schema'
 
 // Store is the app's domain state type, distinct in shape from StoreSchema
 // (whose characters/progress fields hold pre-validation unknown values), so
@@ -8,7 +8,8 @@ export interface Store {
   taskDataVersion: string | null
   characters: Character[]
   progress: Record<string, Record<string, number>>
-  resetState?: ResetState
+  // When each progress entry was last written, per character and task id.
+  checkedAt?: Record<string, Record<string, string>>
   taskOrder?: TaskOrder
   hiddenTaskIds?: string[]
   detailedCountTaskIds?: string[]

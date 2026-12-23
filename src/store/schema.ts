@@ -12,7 +12,7 @@ export type Character = z.infer<typeof CharacterSchema>
 
 export const ProgressValueSchema = z.number().int().min(0)
 
-const IsoDateTimeStringSchema = z.iso.datetime()
+export const IsoDateTimeStringSchema = z.iso.datetime()
 
 export const ResetStateSchema = z.strictObject({
   dailyPeriodStart: IsoDateTimeStringSchema,
@@ -34,7 +34,7 @@ export const DetailedCountTaskIdsSchema = z.array(z.string())
 
 export const IsRegressionRaidMergedSchema = z.boolean()
 
-// resetState/taskOrder/hiddenTaskIds/detailedCountTaskIds/
+// resetState/checkedAt/taskOrder/hiddenTaskIds/detailedCountTaskIds/
 // isRegressionRaidMerged are left as z.unknown().optional() rather than their
 // dedicated schemas so an invalid value degrades to "absent" (see the rescue*
 // functions in persistence.ts) instead of failing the whole top-level parse.
@@ -44,6 +44,7 @@ export const StoreSchema = z.looseObject({
   characters: z.array(z.unknown()),
   progress: z.record(z.string(), z.record(z.string(), z.unknown())),
   resetState: z.unknown().optional(),
+  checkedAt: z.unknown().optional(),
   taskOrder: z.unknown().optional(),
   hiddenTaskIds: z.unknown().optional(),
   detailedCountTaskIds: z.unknown().optional(),

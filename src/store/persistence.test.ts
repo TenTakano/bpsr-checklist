@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { DAILY_TASKS, WEEKLY_TASKS } from '../data/projectTasksResolver'
 import { storeWithCharacter } from '../test/fixtures'
 import {
   BACKUP_STORAGE_KEY,
@@ -13,6 +14,7 @@ import {
   loadStore,
   saveStore,
 } from './persistence'
+import { applyResets } from './reducer'
 
 const sampleStore = () =>
   storeWithCharacter({ progress: { 'char-1': { daily_a: 2 } } })
@@ -283,81 +285,35 @@ describe('loadStore', () => {
     expect(result.status).toBe('readonly')
   })
 
-  it('round-trips a valid resetState through save and load', () => {
-    const store = storeWithCharacter({
-      progress: {},
-      resetState: {
-        dailyPeriodStart: '2026-01-01T19:00:00.000Z',
-        weeklyPeriodStart: '2025-12-28T19:00:00.000Z',
-      },
-    })
-    const saveResult = saveStore(store)
-    expect(saveResult.status).toBe('ok')
+  it('keeps only the valid checkedAt entries that have progress', () => {
+    const valid = '2026-01-01T19:00:00.000Z'
+    // Raw JSON so that "__proto__" becomes a genuine own key.
+    const checkedAt = `{"char-1":{"daily_a":"${valid}","daily_b":"not-a-date","no_progress":"${valid}","__proto__":"${valid}"},"char-2":{"daily_a":"${valid}"}}`
+    const stored = JSON.stringify(
+      storeWithCharacter({
+        progress: { 'char-1': { daily_a: 2, daily_b: 1 } },
+      }),
+    )
 
-    const loadResult = loadStore()
-    expect(loadResult.status).toBe('ok')
-    if (loadResult.status === 'ok') {
-      expect(loadResult.store.resetState).toEqual(store.resetState)
-    }
-  })
+    for (const { raw, expected } of [
+      { raw: checkedAt, expected: { 'char-1': { daily_a: valid } } },
+      { raw: '"broken"', expected: undefined },
+    ]) {
+      localStorage.setItem(
+        STORAGE_KEY,
+        `${stored.slice(0, -1)},"checkedAt":${raw}}`,
+      )
 
-  it('omits resetState entirely when it was never stored', () => {
-    const raw = JSON.stringify({
-      schemaVersion: 1,
-      taskDataVersion: 'commit-1',
-      characters: [],
-      progress: {},
-    })
-    localStorage.setItem(STORAGE_KEY, raw)
+      const result = loadStore()
 
-    const result = loadStore()
-
-    expect(result.status).toBe('ok')
-    if (result.status === 'ok') {
-      expect(result.store.resetState).toBeUndefined()
-    }
-  })
-
-  it('falls back to an absent resetState (without wiping the rest of the store) when dailyPeriodStart is not a valid date string', () => {
-    const raw = JSON.stringify({
-      schemaVersion: 1,
-      taskDataVersion: 'commit-1',
-      characters: [
-        { id: 'char-1', name: 'Alice', createdAt: '2026-01-01T00:00:00.000Z' },
-      ],
-      progress: { 'char-1': { daily_a: 2 } },
-      resetState: {
-        dailyPeriodStart: 'not-a-date',
-        weeklyPeriodStart: '2025-12-28T19:00:00.000Z',
-      },
-    })
-    localStorage.setItem(STORAGE_KEY, raw)
-
-    const result = loadStore()
-
-    expect(result.status).toBe('ok')
-    if (result.status === 'ok') {
-      expect(result.store.resetState).toBeUndefined()
-      expect(result.store.characters).toHaveLength(1)
-      expect(result.store.progress).toEqual({ 'char-1': { daily_a: 2 } })
-    }
-  })
-
-  it('falls back to an absent resetState when a required field is missing', () => {
-    const raw = JSON.stringify({
-      schemaVersion: 1,
-      taskDataVersion: 'commit-1',
-      characters: [],
-      progress: {},
-      resetState: { dailyPeriodStart: '2026-01-01T19:00:00.000Z' },
-    })
-    localStorage.setItem(STORAGE_KEY, raw)
-
-    const result = loadStore()
-
-    expect(result.status).toBe('ok')
-    if (result.status === 'ok') {
-      expect(result.store.resetState).toBeUndefined()
+      expect(result.status).toBe('ok')
+      if (result.status === 'ok') {
+        expect(result.store.checkedAt).toEqual(expected)
+        expect(result.store.progress['char-1']).toEqual({
+          daily_a: 2,
+          daily_b: 1,
+        })
+      }
     }
   })
 
@@ -448,30 +404,6 @@ describe('loadStore', () => {
     expect(result.status).toBe('ok')
     if (result.status === 'ok') {
       expect(result.store.taskOrder).toBeUndefined()
-    }
-  })
-
-  it("preserves a well-formed resetState even when it points to a future period (filtering is the reducer's responsibility, not persistence)", () => {
-    const raw = JSON.stringify({
-      schemaVersion: 1,
-      taskDataVersion: 'commit-1',
-      characters: [],
-      progress: {},
-      resetState: {
-        dailyPeriodStart: '2999-01-01T19:00:00.000Z',
-        weeklyPeriodStart: '2999-01-01T19:00:00.000Z',
-      },
-    })
-    localStorage.setItem(STORAGE_KEY, raw)
-
-    const result = loadStore()
-
-    expect(result.status).toBe('ok')
-    if (result.status === 'ok') {
-      expect(result.store.resetState).toEqual({
-        dailyPeriodStart: '2999-01-01T19:00:00.000Z',
-        weeklyPeriodStart: '2999-01-01T19:00:00.000Z',
-      })
     }
   })
 
@@ -641,6 +573,107 @@ describe('loadStore / isRegressionRaidMerged', () => {
         expect(result.store.isRegressionRaidMerged).toBe(expected)
         expect(result.store.progress).toEqual(sampleStore().progress)
       }
+    },
+  )
+})
+
+describe('loadStore / resetState migration', () => {
+  const DAILY_ID = DAILY_TASKS[0].id
+  const WEEKLY_ID = WEEKLY_TASKS[0].id
+  const NOW = new Date('2026-02-04T10:00:00.000Z')
+  const CURRENT_DAY = '2026-02-03T20:00:00.000Z'
+  const CURRENT_WEEK = '2026-02-01T20:00:00.000Z'
+  const PREVIOUS_DAY = '2026-02-02T20:00:00.000Z'
+  const PREVIOUS_WEEK = '2026-01-25T20:00:00.000Z'
+  const FUTURE = '2999-01-01T20:00:00.000Z'
+  const period = (dailyPeriodStart: string, weeklyPeriodStart: string) => ({
+    dailyPeriodStart,
+    weeklyPeriodStart,
+  })
+  const ALL = [DAILY_ID, WEEKLY_ID]
+
+  it.each([
+    {
+      note: 'current period',
+      resetState: period(CURRENT_DAY, CURRENT_WEEK),
+      unknownStamp: CURRENT_WEEK,
+      expected: ALL,
+    },
+    {
+      note: 'previous day',
+      resetState: period(PREVIOUS_DAY, CURRENT_WEEK),
+      unknownStamp: CURRENT_WEEK,
+      expected: [WEEKLY_ID],
+    },
+    {
+      note: 'previous week',
+      resetState: period('2026-01-31T20:00:00.000Z', PREVIOUS_WEEK),
+      unknownStamp: PREVIOUS_WEEK,
+      expected: [],
+    },
+    {
+      note: 'future',
+      resetState: period(FUTURE, FUTURE),
+      unknownStamp: FUTURE,
+      expected: ALL,
+    },
+    {
+      note: 'invalid',
+      resetState: period('not-a-date', PREVIOUS_WEEK),
+      unknownStamp: undefined,
+      expected: ALL,
+    },
+    {
+      note: 'none',
+      resetState: undefined,
+      unknownStamp: undefined,
+      expected: ALL,
+    },
+    {
+      note: 'a checkedAt newer than resetState',
+      resetState: period(PREVIOUS_DAY, CURRENT_WEEK),
+      checkedAt: { [DAILY_ID]: '2026-02-04T00:00:00.000Z' },
+      unknownStamp: CURRENT_WEEK,
+      expected: ALL,
+    },
+    {
+      note: 'a checkedAt older than resetState',
+      resetState: period(CURRENT_DAY, CURRENT_WEEK),
+      checkedAt: { [DAILY_ID]: PREVIOUS_WEEK, [WEEKLY_ID]: PREVIOUS_WEEK },
+      unknownStamp: CURRENT_WEEK,
+      expected: ALL,
+    },
+  ])(
+    'keeps what the previous version would have kept ($note)',
+    ({ resetState, checkedAt, unknownStamp, expected }) => {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          ...storeWithCharacter({
+            progress: {
+              'char-1': { [DAILY_ID]: 1, [WEEKLY_ID]: 1, unknown_task: 1 },
+            },
+          }),
+          resetState,
+          checkedAt: checkedAt && { 'char-1': checkedAt },
+        }),
+      )
+
+      const result = loadStore()
+
+      expect(result.status).toBe('ok')
+      if (result.status !== 'ok') {
+        return
+      }
+      const evaluated = applyResets(result.store, NOW)
+      expect(Object.keys(evaluated.progress['char-1'])).toEqual([
+        ...expected,
+        'unknown_task',
+      ])
+      expect(applyResets(evaluated, NOW)).toBe(evaluated)
+      expect(result.store.checkedAt?.['char-1'].unknown_task).toBe(unknownStamp)
+      saveStore(evaluated)
+      expect(localStorage.getItem(STORAGE_KEY)).not.toContain('resetState')
     },
   )
 })

@@ -23,7 +23,7 @@ export const storeWithCharacter = (
       Store,
       | 'characters'
       | 'progress'
-      | 'resetState'
+      | 'checkedAt'
       | 'taskOrder'
       | 'hiddenTaskIds'
       | 'detailedCountTaskIds'

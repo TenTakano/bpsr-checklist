@@ -13,7 +13,7 @@ import {
   setTaskDetailedCount,
   setTaskHidden,
 } from './actions'
-import { evaluateResetState, reducer } from './reducer'
+import { applyResets, reducer } from './reducer'
 
 const DAILY_TASK_ID = DAILY_TASKS[0].id
 const WEEKLY_TASK_ID = WEEKLY_TASKS[0].id
@@ -337,202 +337,99 @@ describe('reducer / setRegressionRaidMerged', () => {
   })
 })
 
-describe('reducer / evaluateResetState', () => {
-  it('initializes resetState on first evaluation without deleting anything', () => {
-    const store = storeWithCharacter({
-      progress: { 'char-1': { [DAILY_TASK_ID]: 2 } },
-    })
-    const now = new Date('2026-02-04T10:00:00.000Z')
-    const result = evaluateResetState(store, now)
+describe('reducer / applyResets', () => {
+  // Wednesday 19:00 JST: the daily period started at 02-03T20:00Z and the
+  // weekly one at 02-01T20:00Z.
+  const NOW = new Date('2026-02-04T10:00:00.000Z')
+  const [dailyKept, dailyExpired, dailyUnstamped, dailyFuture] = DAILY_TASK_IDS
+  const [weeklyKept, weeklyExpired] = WEEKLY_TASKS.map((task) => task.id)
 
-    expect(result.resetState).toEqual({
-      dailyPeriodStart: '2026-02-03T20:00:00.000Z',
-      weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
-    })
-    expect(result.progress).toEqual(store.progress)
-  })
-
-  it('returns the same store reference when already at the current period', () => {
-    const now = new Date('2026-02-04T10:00:00.000Z')
+  it('expires, stamps and clamps each entry by its own reset cycle', () => {
     const store = storeWithCharacter({
-      resetState: {
-        dailyPeriodStart: '2026-02-03T20:00:00.000Z',
-        weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
-      },
-    })
-    expect(evaluateResetState(store, now)).toBe(store)
-  })
-
-  it('deletes daily-category entries once the stored daily period is in the past', () => {
-    const store = storeWithCharacter({
-      resetState: {
-        dailyPeriodStart: '2026-02-02T20:00:00.000Z',
-        weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
-      },
       progress: {
-        'char-1': { [DAILY_TASK_ID]: 2, [WEEKLY_TASK_ID]: 1 },
+        'char-1': {
+          [dailyKept]: 1,
+          [dailyExpired]: 1,
+          [dailyUnstamped]: 1,
+          [dailyFuture]: 1,
+          [weeklyKept]: 1,
+          [weeklyExpired]: 1,
+          unknown_task: 3,
+        },
+      },
+      checkedAt: {
+        'char-1': {
+          [dailyKept]: '2026-02-03T20:00:00Z',
+          [dailyExpired]: '2026-02-03T19:59:59.999Z',
+          [dailyFuture]: '2999-01-01T00:00:00.000Z',
+          [weeklyKept]: '2026-02-02T00:00:00.000Z',
+          [weeklyExpired]: '2026-02-01T19:00:00.000Z',
+          unknown_task: '2000-01-01T00:00:00.000Z',
+        },
       },
     })
-    const now = new Date('2026-02-04T10:00:00.000Z')
-    const result = evaluateResetState(store, now)
-
-    expect(result.progress['char-1']).toEqual({ [WEEKLY_TASK_ID]: 1 })
-    expect(result.resetState).toEqual({
-      dailyPeriodStart: '2026-02-03T20:00:00.000Z',
-      weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
-    })
-  })
-
-  it('deletes weekly-category entries once the stored weekly period is in the past', () => {
-    const store = storeWithCharacter({
-      resetState: {
-        dailyPeriodStart: '2026-02-03T20:00:00.000Z',
-        weeklyPeriodStart: '2026-01-25T20:00:00.000Z',
-      },
-      progress: {
-        'char-1': { [DAILY_TASK_ID]: 2, [WEEKLY_TASK_ID]: 1 },
-      },
-    })
-    const now = new Date('2026-02-04T10:00:00.000Z')
-    const result = evaluateResetState(store, now)
-
-    expect(result.progress['char-1']).toEqual({ [DAILY_TASK_ID]: 2 })
-  })
-
-  it('deletes both daily- and weekly-category entries when both stored periods are in the past', () => {
-    const store = storeWithCharacter({
-      resetState: {
-        dailyPeriodStart: '2026-02-02T20:00:00.000Z',
-        weeklyPeriodStart: '2026-01-25T20:00:00.000Z',
-      },
-      progress: {
-        'char-1': { [DAILY_TASK_ID]: 2, [WEEKLY_TASK_ID]: 1 },
-      },
-    })
-    const now = new Date('2026-02-04T10:00:00.000Z')
-    const result = evaluateResetState(store, now)
-
-    expect(result.progress['char-1']).toEqual({})
-    expect(result.resetState).toEqual({
-      dailyPeriodStart: '2026-02-03T20:00:00.000Z',
-      weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
-    })
-  })
-
-  it('does not delete anything when the stored period is in the future (clock rollback)', () => {
-    const store = storeWithCharacter({
-      resetState: {
-        dailyPeriodStart: '2999-01-01T20:00:00.000Z',
-        weeklyPeriodStart: '2999-01-01T20:00:00.000Z',
-      },
-      progress: {
-        'char-1': { [DAILY_TASK_ID]: 2, [WEEKLY_TASK_ID]: 1 },
-      },
-    })
-    const now = new Date('2026-02-04T10:00:00.000Z')
-    const result = evaluateResetState(store, now)
+    const result = applyResets(store, NOW)
 
     expect(result.progress['char-1']).toEqual({
-      [DAILY_TASK_ID]: 2,
-      [WEEKLY_TASK_ID]: 1,
+      [dailyKept]: 1,
+      [dailyUnstamped]: 1,
+      [dailyFuture]: 1,
+      [weeklyKept]: 1,
+      unknown_task: 3,
     })
-    expect(result.resetState).toEqual({
-      dailyPeriodStart: '2026-02-03T20:00:00.000Z',
-      weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
+    expect(result.checkedAt?.['char-1']).toEqual({
+      [dailyKept]: '2026-02-03T20:00:00Z',
+      [dailyUnstamped]: NOW.toISOString(),
+      [dailyFuture]: NOW.toISOString(),
+      [weeklyKept]: '2026-02-02T00:00:00.000Z',
+      unknown_task: '2000-01-01T00:00:00.000Z',
     })
+    expect(applyResets(result, NOW)).toBe(result)
+    expect(reducer(store, evaluateReset(NOW))).toEqual(result)
   })
 
-  it('treats an invalid stored period string as absent (re-init without delete)', () => {
+  it('preserves the reference of characters with nothing to reset', () => {
     const store = storeWithCharacter({
-      resetState: {
-        dailyPeriodStart: 'not-a-date',
-        weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
-      },
-      progress: { 'char-1': { [DAILY_TASK_ID]: 2 } },
-    })
-    const now = new Date('2026-02-04T10:00:00.000Z')
-    const result = evaluateResetState(store, now)
-
-    expect(result.progress['char-1']).toEqual({ [DAILY_TASK_ID]: 2 })
-  })
-
-  it('leaves progress for an unknown taskId untouched but still advances resetState', () => {
-    const store = storeWithCharacter({
-      resetState: {
-        dailyPeriodStart: '2026-02-02T20:00:00.000Z',
-        weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
-      },
-      progress: { 'char-1': { unknown_task: 3 } },
-    })
-    const now = new Date('2026-02-04T10:00:00.000Z')
-    const result = evaluateResetState(store, now)
-
-    expect(result.progress['char-1']).toEqual({ unknown_task: 3 })
-    expect(result.resetState).toEqual({
-      dailyPeriodStart: '2026-02-03T20:00:00.000Z',
-      weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
-    })
-  })
-
-  it('resets across all characters and preserves the reference of characters with nothing to reset', () => {
-    let store = reducer(emptyStore(), addCharacter('Alice'))
-    store = reducer(store, addCharacter('Bob'))
-    const [alice, bob] = store.characters
-    store = {
-      ...store,
-      resetState: {
-        dailyPeriodStart: '2026-02-02T20:00:00.000Z',
-        weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
-      },
       progress: {
-        [alice.id]: { [DAILY_TASK_ID]: 2 },
-        [bob.id]: { [WEEKLY_TASK_ID]: 1 },
+        'char-1': { [dailyExpired]: 2 },
+        'char-2': { [weeklyKept]: 1 },
       },
-    }
-    const bobProgressBefore = store.progress[bob.id]
-    const now = new Date('2026-02-04T10:00:00.000Z')
-    const result = evaluateResetState(store, now)
-
-    expect(result.progress[alice.id]).toEqual({})
-    expect(result.progress[bob.id]).toBe(bobProgressBefore)
-  })
-})
-
-describe('reducer / evaluateReset action', () => {
-  it('applies the same evaluation as evaluateResetState through the reducer', () => {
-    const store = storeWithCharacter({
-      resetState: {
-        dailyPeriodStart: '2026-02-02T20:00:00.000Z',
-        weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
+      checkedAt: {
+        'char-1': { [dailyExpired]: '2026-02-03T00:00:00.000Z' },
+        'char-2': { [weeklyKept]: '2026-02-03T00:00:00.000Z' },
       },
-      progress: { 'char-1': { [DAILY_TASK_ID]: 2 } },
     })
-    const now = new Date('2026-02-04T10:00:00.000Z')
-    const result = reducer(store, evaluateReset(now))
+    const result = applyResets(store, NOW)
 
     expect(result.progress['char-1']).toEqual({})
+    expect(result.progress['char-2']).toBe(store.progress['char-2'])
   })
 })
 
-describe('reducer / setProgress reset evaluation', () => {
-  it('does not lose a write made right at the daily reset boundary', () => {
+describe('reducer / checkedAt bookkeeping', () => {
+  it('stamps a write after applying due resets, and follows duplicate and remove', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-02-04T10:00:00.000Z'))
-
     const store = storeWithCharacter({
-      resetState: {
-        dailyPeriodStart: '2026-02-02T20:00:00.000Z',
-        weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
-      },
       progress: { 'char-1': { [DAILY_TASK_ID]: 2 } },
+      checkedAt: {
+        'char-1': { [DAILY_TASK_ID]: '2026-02-03T00:00:00.000Z' },
+      },
     })
 
-    const result = reducer(store, setProgress('char-1', DAILY_TASK_ID, 1))
-
-    expect(result.progress['char-1']).toEqual({ [DAILY_TASK_ID]: 1 })
-    expect(result.resetState).toEqual({
-      dailyPeriodStart: '2026-02-03T20:00:00.000Z',
-      weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
+    const written = reducer(store, setProgress('char-1', DAILY_TASK_ID, 1))
+    expect(written.progress['char-1']).toEqual({ [DAILY_TASK_ID]: 1 })
+    expect(written.checkedAt?.['char-1']).toEqual({
+      [DAILY_TASK_ID]: '2026-02-04T10:00:00.000Z',
     })
+
+    const duplicated = reducer(written, duplicateCharacter('char-1'))
+    const copyId = duplicated.characters[1].id
+    expect(duplicated.checkedAt?.[copyId]).toEqual(
+      written.checkedAt?.['char-1'],
+    )
+
+    const removed = reducer(duplicated, removeCharacter('char-1'))
+    expect(Object.keys(removed.checkedAt ?? {})).toEqual([copyId])
   })
 })

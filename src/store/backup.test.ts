@@ -140,6 +140,34 @@ describe('parseBackupFile / envelope-level validation', () => {
     expect(result.status === 'ok' && result.backup.theme).toBeNull()
   })
 
+  it('migrates the resetState of an older backup to checkedAt', () => {
+    const envelope = buildBackupEnvelope(
+      storeWithCharacter({ progress: { 'char-1': { task_a: 1 } } }),
+      null,
+      new Date('2026-08-03T12:00:00.000Z'),
+    )
+    const raw = JSON.stringify({
+      ...envelope,
+      store: {
+        ...envelope.store,
+        resetState: {
+          dailyPeriodStart: '2026-08-02T20:00:00.000Z',
+          weeklyPeriodStart: '2026-08-02T20:00:00.000Z',
+        },
+      },
+    })
+
+    const result = parseBackupFile(raw)
+
+    expect(result.status).toBe('ok')
+    if (result.status === 'ok') {
+      expect(result.backup.storeData.checkedAt).toEqual({
+        'char-1': { task_a: '2026-08-02T20:00:00.000Z' },
+      })
+      expect(result.backup.storeData).not.toHaveProperty('resetState')
+    }
+  })
+
   it('strips unsafe object keys from the normalized store data', () => {
     const raw = JSON.stringify({
       version: EXPORT_VERSION,
