@@ -253,6 +253,19 @@ export const PROJECT_TASKS = [
     optional: false,
   },
   {
+    id: 'regression_raid',
+    upstreamIds: [
+      'weekly_s1_s2_raids',
+      'weekly_s3_raids_easy',
+      'weekly_s3_raids_hard',
+    ],
+    category: 'weekly',
+    label: '🌀 Raid -Regression-',
+    color: 'dark_purple',
+    maxProgress: 3,
+    optional: false,
+  },
+  {
     id: 's1_raid',
     upstreamIds: ['weekly_s1_s2_raids'],
     category: 'weekly',

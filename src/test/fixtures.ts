@@ -24,6 +24,7 @@ export const storeWithCharacter = (
       | 'taskOrder'
       | 'hiddenTaskIds'
       | 'detailedCountTaskIds'
+      | 'isRegressionRaidMerged'
     >
   > = {},
 ): Store => ({

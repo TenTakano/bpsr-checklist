@@ -15,6 +15,7 @@ export type Action =
     }
   | { type: 'setTaskHidden'; taskId: string; hidden: boolean }
   | { type: 'setTaskDetailedCount'; taskId: string; detailed: boolean }
+  | { type: 'setRegressionRaidMerged'; merged: boolean }
 
 export const addCharacter = (name: string): Action => ({
   type: 'addCharacter',
@@ -77,4 +78,9 @@ export const setTaskDetailedCount = (
   type: 'setTaskDetailedCount',
   taskId,
   detailed,
+})
+
+export const setRegressionRaidMerged = (merged: boolean): Action => ({
+  type: 'setRegressionRaidMerged',
+  merged,
 })

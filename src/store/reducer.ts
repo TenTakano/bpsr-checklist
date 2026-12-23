@@ -279,5 +279,12 @@ export const reducer = (store: Store, action: Action): Store => {
         : currentDetailedCountTaskIds.filter((id) => id !== action.taskId)
       return { ...store, detailedCountTaskIds }
     }
+
+    case 'setRegressionRaidMerged': {
+      if (action.merged === (store.isRegressionRaidMerged ?? false)) {
+        return store
+      }
+      return { ...store, isRegressionRaidMerged: action.merged }
+    }
   }
 }

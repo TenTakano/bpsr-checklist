@@ -4,6 +4,7 @@ import {
   CharacterSchema,
   DetailedCountTaskIdsSchema,
   HiddenTaskIdsSchema,
+  IsRegressionRaidMergedSchema,
   ProgressValueSchema,
   ResetStateSchema,
   StoreSchema,
@@ -120,6 +121,7 @@ const extraTopLevelFields = (
         key !== 'taskOrder' &&
         key !== 'hiddenTaskIds' &&
         key !== 'detailedCountTaskIds' &&
+        key !== 'isRegressionRaidMerged' &&
         !UNSAFE_OBJECT_KEYS.has(key),
     ),
   )
@@ -158,6 +160,15 @@ const rescueDetailedCountTaskIds = (
   return result.success ? result.data : undefined
 }
 
+// An invalid isRegressionRaidMerged degrades to "absent" (undefined) rather
+// than rejecting the whole store, so the raids fall back to separate rows.
+const rescueIsRegressionRaidMerged = (
+  raw: unknown,
+): Store['isRegressionRaidMerged'] => {
+  const result = IsRegressionRaidMergedSchema.safeParse(raw)
+  return result.success ? result.data : undefined
+}
+
 export const normalizeStoreData = (
   data: z.infer<typeof StoreSchema>,
 ): Store => {
@@ -168,6 +179,9 @@ export const normalizeStoreData = (
   const hiddenTaskIds = rescueHiddenTaskIds(data.hiddenTaskIds)
   const detailedCountTaskIds = rescueDetailedCountTaskIds(
     data.detailedCountTaskIds,
+  )
+  const isRegressionRaidMerged = rescueIsRegressionRaidMerged(
+    data.isRegressionRaidMerged,
   )
 
   return {
@@ -180,6 +194,7 @@ export const normalizeStoreData = (
     taskOrder,
     hiddenTaskIds,
     detailedCountTaskIds,
+    isRegressionRaidMerged,
   }
 }
 

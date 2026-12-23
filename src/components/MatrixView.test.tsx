@@ -10,6 +10,7 @@ import {
 import userEvent from '@testing-library/user-event'
 import { DAILY_TASKS, WEEKLY_TASKS } from '../data/projectTasksResolver'
 import { getTaskLabel, splitTaskLabel } from '../data/taskLabel'
+import { getUnavailableTaskIds } from '../domain/unavailableTasks'
 import {
   DEFAULT_CHARACTER,
   emptyStore,
@@ -34,6 +35,9 @@ const COUNTER_TASK_MAX = DAILY_TASKS[2].maxProgress
 if (COUNTER_TASK_MAX <= 1) {
   throw new Error('DAILY_TASKS[2] must have maxProgress > 1 for these tests')
 }
+
+const SHOWN_WEEKLY_TASK_COUNT =
+  WEEKLY_TASKS.length - getUnavailableTaskIds({}).size
 
 const CHARACTER_NAME = DEFAULT_CHARACTER.name
 const CHARACTER_ID = DEFAULT_CHARACTER.id
@@ -139,9 +143,9 @@ describe('MatrixView / empty state', () => {
 })
 
 describe('MatrixView / rendering scale', () => {
-  it('renders one row per daily/weekly task (36 total) across both sections', () => {
+  it('renders one row per daily/weekly task across both sections', () => {
     renderWithContext({ store: storeWithCharacter() })
-    const totalTaskCount = DAILY_TASKS.length + WEEKLY_TASKS.length
+    const totalTaskCount = DAILY_TASKS.length + SHOWN_WEEKLY_TASK_COUNT
     expect(screen.getAllByRole('rowheader')).toHaveLength(totalTaskCount)
   })
 
@@ -439,7 +443,9 @@ describe('MatrixView / hidden tasks', () => {
       store: storeWithCharacter({ hiddenTaskIds: allDailyIds }),
     })
     expect(screen.getByText(NO_VISIBLE_TASKS_MESSAGE)).toBeInTheDocument()
-    expect(screen.getAllByRole('rowheader')).toHaveLength(WEEKLY_TASKS.length)
+    expect(screen.getAllByRole('rowheader')).toHaveLength(
+      SHOWN_WEEKLY_TASK_COUNT,
+    )
   })
 
   it('keeps the drag-and-drop target anchored to the full taskOrder position even when a hidden task sits between visible rows', () => {

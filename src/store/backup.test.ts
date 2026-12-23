@@ -60,7 +60,7 @@ describe('backupFileName', () => {
 
 describe('serializeBackupEnvelope / parseBackupFile round trip', () => {
   it('parses a serialized envelope back into an equivalent backup', () => {
-    const store = storeWithCharacter()
+    const store = storeWithCharacter({ isRegressionRaidMerged: true })
     const envelope = buildBackupEnvelope(
       store,
       'light',
