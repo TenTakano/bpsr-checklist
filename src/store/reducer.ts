@@ -1,8 +1,4 @@
-import {
-  getCurrentDailyPeriodStart,
-  getCurrentWeeklyPeriodStart,
-  type ResetCycle,
-} from '../data/resetConfig'
+import { getCurrentPeriodStart } from '../data/resetConfig'
 import { getTaskResetCycle } from '../data/taskLookup'
 import { moveIdInOrder, resolveTaskOrderIds } from '../data/taskOrder'
 import { moveMergedRaidToFirstSeparateRaid } from '../domain/unavailableTasks'
@@ -27,11 +23,11 @@ const buildDuplicateName = (sourceName: string): string => {
   return `${truncatedSource}${DUPLICATE_NAME_SUFFIX}`
 }
 
-const removeProgressEntry = (
-  progress: Store['progress'],
+const removeCharacterEntry = <Entry>(
+  entries: Record<string, Entry>,
   characterId: string,
-): Store['progress'] => {
-  const next = { ...progress }
+): Record<string, Entry> => {
+  const next = { ...entries }
   delete next[characterId]
   return next
 }
@@ -39,101 +35,52 @@ const removeProgressEntry = (
 const hasCharacter = (store: Store, id: string): boolean =>
   store.characters.some((character) => character.id === id)
 
-const shouldResetPeriod = (
-  storedPeriodStart: string | undefined,
-  currentPeriodStart: string,
-): boolean => {
-  if (storedPeriodStart === undefined) {
-    return false
-  }
-  const storedTime = Date.parse(storedPeriodStart)
-  const currentTime = Date.parse(currentPeriodStart)
-  return !Number.isNaN(storedTime) && storedTime < currentTime
-}
-
-interface RemoveResetCyclesResult {
-  progress: Store['progress']
-  changed: boolean
-}
-
-const removeResetCyclesFromProgress = (
-  progress: Store['progress'],
-  resetCyclesToApply: ReadonlySet<ResetCycle>,
-): RemoveResetCyclesResult => {
-  const nextProgress: Store['progress'] = {}
+export const applyResets = (store: Store, now: Date): Store => {
+  const nextProgress: Store['progress'] = { ...store.progress }
+  const nextCheckedAt: NonNullable<Store['checkedAt']> = { ...store.checkedAt }
   let changed = false
 
-  for (const [characterId, taskProgress] of Object.entries(progress)) {
-    const remaining: Record<string, number> = {}
-    let characterChanged = false
-    for (const [taskId, value] of Object.entries(taskProgress)) {
+  for (const [characterId, taskProgress] of Object.entries(store.progress)) {
+    const remaining = { ...taskProgress }
+    const timestamps = { ...store.checkedAt?.[characterId] }
+    let progressChanged = false
+    let timestampsChanged = false
+
+    for (const taskId of Object.keys(taskProgress)) {
       const resetCycle = getTaskResetCycle(taskId)
-      if (resetCycle !== null && resetCyclesToApply.has(resetCycle)) {
-        characterChanged = true
-      } else {
-        remaining[taskId] = value
+      if (resetCycle === null) {
+        continue
+      }
+      const checkedAt = timestamps[taskId]
+      const checkedTime =
+        checkedAt === undefined ? undefined : Date.parse(checkedAt)
+      if (
+        checkedTime !== undefined &&
+        checkedTime < Date.parse(getCurrentPeriodStart(resetCycle, now))
+      ) {
+        delete remaining[taskId]
+        delete timestamps[taskId]
+        progressChanged = true
+        timestampsChanged = true
+      } else if (checkedTime === undefined || checkedTime > now.getTime()) {
+        timestamps[taskId] = now.toISOString()
+        timestampsChanged = true
       }
     }
-    if (characterChanged) {
+
+    if (progressChanged) {
       nextProgress[characterId] = remaining
+    }
+    if (timestampsChanged) {
+      nextCheckedAt[characterId] = timestamps
       changed = true
-    } else {
-      nextProgress[characterId] = taskProgress
     }
   }
 
-  return { progress: nextProgress, changed }
-}
-
-export const evaluateResetState = (store: Store, now: Date): Store => {
-  const currentDailyPeriodStart = getCurrentDailyPeriodStart(now)
-  const currentWeeklyPeriodStart = getCurrentWeeklyPeriodStart(now)
-
-  const periodUnchanged =
-    store.resetState?.dailyPeriodStart === currentDailyPeriodStart &&
-    store.resetState?.weeklyPeriodStart === currentWeeklyPeriodStart
-
-  if (periodUnchanged) {
+  if (!changed) {
     return store
   }
-
-  const resetCyclesToApply = new Set<ResetCycle>()
-  if (
-    shouldResetPeriod(
-      store.resetState?.dailyPeriodStart,
-      currentDailyPeriodStart,
-    )
-  ) {
-    resetCyclesToApply.add('daily')
-  }
-  if (
-    shouldResetPeriod(
-      store.resetState?.weeklyPeriodStart,
-      currentWeeklyPeriodStart,
-    )
-  ) {
-    resetCyclesToApply.add('weekly')
-  }
-
-  let progress = store.progress
-  if (resetCyclesToApply.size > 0) {
-    const result = removeResetCyclesFromProgress(
-      store.progress,
-      resetCyclesToApply,
-    )
-    if (result.changed) {
-      progress = result.progress
-    }
-  }
-
-  return {
-    ...store,
-    resetState: {
-      dailyPeriodStart: currentDailyPeriodStart,
-      weeklyPeriodStart: currentWeeklyPeriodStart,
-    },
-    progress,
-  }
+  return { ...store, progress: nextProgress, checkedAt: nextCheckedAt }
 }
 
 export const reducer = (store: Store, action: Action): Store => {
@@ -183,6 +130,7 @@ export const reducer = (store: Store, action: Action): Store => {
         createdAt: new Date().toISOString(),
       }
       const sourceProgress = store.progress[source.id] ?? {}
+      const sourceCheckedAt = store.checkedAt?.[source.id]
       return {
         ...store,
         characters: [...store.characters, character],
@@ -190,6 +138,10 @@ export const reducer = (store: Store, action: Action): Store => {
           ...store.progress,
           [character.id]: { ...sourceProgress },
         },
+        checkedAt:
+          sourceCheckedAt === undefined
+            ? store.checkedAt
+            : { ...store.checkedAt, [character.id]: { ...sourceCheckedAt } },
       }
     }
 
@@ -202,7 +154,11 @@ export const reducer = (store: Store, action: Action): Store => {
         characters: store.characters.filter(
           (character) => character.id !== action.id,
         ),
-        progress: removeProgressEntry(store.progress, action.id),
+        progress: removeCharacterEntry(store.progress, action.id),
+        checkedAt:
+          store.checkedAt === undefined
+            ? undefined
+            : removeCharacterEntry(store.checkedAt, action.id),
       }
     }
 
@@ -213,22 +169,29 @@ export const reducer = (store: Store, action: Action): Store => {
       if (!hasCharacter(store, action.characterId)) {
         return store
       }
-      const resetApplied = evaluateResetState(store, new Date())
-      const characterProgress = resetApplied.progress[action.characterId] ?? {}
+      const now = new Date()
+      const resetApplied = applyResets(store, now)
       return {
         ...resetApplied,
         progress: {
           ...resetApplied.progress,
           [action.characterId]: {
-            ...characterProgress,
+            ...resetApplied.progress[action.characterId],
             [action.taskId]: action.value,
+          },
+        },
+        checkedAt: {
+          ...resetApplied.checkedAt,
+          [action.characterId]: {
+            ...resetApplied.checkedAt?.[action.characterId],
+            [action.taskId]: now.toISOString(),
           },
         },
       }
     }
 
     case 'evaluateReset': {
-      return evaluateResetState(store, action.now)
+      return applyResets(store, action.now)
     }
 
     case 'moveTask': {

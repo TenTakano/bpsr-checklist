@@ -1,9 +1,12 @@
 import type { z } from 'zod'
+import type { ResetCycle } from '../data/resetConfig'
+import { getTaskResetCycle } from '../data/taskLookup'
 import upstreamTasksDocument from '../data/upstreamTasks.json'
 import {
   CharacterSchema,
   DetailedCountTaskIdsSchema,
   HiddenTaskIdsSchema,
+  IsoDateTimeStringSchema,
   IsRegressionRaidMergedSchema,
   ProgressValueSchema,
   ResetStateSchema,
@@ -118,6 +121,7 @@ const extraTopLevelFields = (
         key !== 'characters' &&
         key !== 'progress' &&
         key !== 'resetState' &&
+        key !== 'checkedAt' &&
         key !== 'taskOrder' &&
         key !== 'hiddenTaskIds' &&
         key !== 'detailedCountTaskIds' &&
@@ -126,12 +130,72 @@ const extraTopLevelFields = (
     ),
   )
 
-// An invalid resetState degrades to "absent" (undefined) rather than
-// rejecting the whole store, so the reducer's evaluateResetState treats it
-// as needing initialization only, never a destructive reset.
-const rescueResetState = (raw: unknown): Store['resetState'] => {
-  const result = ResetStateSchema.safeParse(raw)
-  return result.success ? result.data : undefined
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const ownProperty = (value: unknown, key: string): unknown =>
+  isRecord(value) && Object.hasOwn(value, key) ? value[key] : undefined
+
+// Driven by the rescued progress, so entries without progress (and unsafe
+// keys, already stripped from it) are dropped.
+const rescueCheckedAt = (
+  raw: unknown,
+  progress: Store['progress'],
+): NonNullable<Store['checkedAt']> => {
+  const checkedAt: NonNullable<Store['checkedAt']> = {}
+  for (const [characterId, taskProgress] of Object.entries(progress)) {
+    const rawTasks = ownProperty(raw, characterId)
+    const timestamps: Record<string, string> = {}
+    for (const taskId of Object.keys(taskProgress)) {
+      const result = IsoDateTimeStringSchema.safeParse(
+        ownProperty(rawTasks, taskId),
+      )
+      if (result.success) {
+        timestamps[taskId] = result.data
+      }
+    }
+    if (Object.keys(timestamps).length > 0) {
+      checkedAt[characterId] = timestamps
+    }
+  }
+  return checkedAt
+}
+
+const laterTimestamp = (first: string | undefined, second: string): string =>
+  first !== undefined && Date.parse(first) > Date.parse(second) ? first : second
+
+// Data carrying resetState was last written by a version that reset by the
+// last evaluated period, so every entry is at least as new as that period.
+// An invalid resetState is ignored, which leaves the entries to be stamped
+// (not deleted) by the next evaluation.
+const migrateResetState = (
+  rawResetState: unknown,
+  progress: Store['progress'],
+  checkedAt: NonNullable<Store['checkedAt']>,
+): NonNullable<Store['checkedAt']> => {
+  const resetState = ResetStateSchema.safeParse(rawResetState)
+  if (!resetState.success) {
+    return checkedAt
+  }
+  const periodStartByCycle: Record<ResetCycle, string> = {
+    daily: resetState.data.dailyPeriodStart,
+    weekly: resetState.data.weeklyPeriodStart,
+  }
+  const migrated: NonNullable<Store['checkedAt']> = {}
+  for (const [characterId, taskProgress] of Object.entries(progress)) {
+    migrated[characterId] = Object.fromEntries(
+      Object.keys(taskProgress).map((taskId) => [
+        taskId,
+        laterTimestamp(
+          checkedAt[characterId]?.[taskId],
+          // Unknown ids get the older weekly start so that a revived task
+          // does not bring back a stale check.
+          periodStartByCycle[getTaskResetCycle(taskId) ?? 'weekly'],
+        ),
+      ]),
+    )
+  }
+  return migrated
 }
 
 // An invalid taskOrder degrades to "absent" (undefined) rather than
@@ -174,7 +238,11 @@ export const normalizeStoreData = (
 ): Store => {
   const characters = rescueCharacters(data.characters)
   const progress = rescueProgress(data.progress, characters)
-  const resetState = rescueResetState(data.resetState)
+  const checkedAt = migrateResetState(
+    data.resetState,
+    progress,
+    rescueCheckedAt(data.checkedAt, progress),
+  )
   const taskOrder = rescueTaskOrder(data.taskOrder)
   const hiddenTaskIds = rescueHiddenTaskIds(data.hiddenTaskIds)
   const detailedCountTaskIds = rescueDetailedCountTaskIds(
@@ -190,7 +258,7 @@ export const normalizeStoreData = (
     taskDataVersion: data.taskDataVersion,
     characters,
     progress,
-    resetState,
+    checkedAt: Object.keys(checkedAt).length > 0 ? checkedAt : undefined,
     taskOrder,
     hiddenTaskIds,
     detailedCountTaskIds,
@@ -274,4 +342,19 @@ export const diffRemovedProgress = (
     }
   }
   return removed
+}
+
+// Entries can only disappear from a character that still exists through a
+// reset; removing a character is not one.
+export const diffResetProgress = (
+  previous: Pick<Store, 'characters' | 'progress'>,
+  next: Pick<Store, 'characters' | 'progress'>,
+): Store['progress'] => {
+  const previousIds = new Set(previous.characters.map(({ id }) => id))
+  const nextIds = new Set(next.characters.map(({ id }) => id))
+  return Object.fromEntries(
+    Object.entries(
+      diffRemovedProgress(previous.progress, next.progress),
+    ).filter(([id]) => previousIds.has(id) && nextIds.has(id)),
+  )
 }

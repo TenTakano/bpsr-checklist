@@ -14,11 +14,11 @@ import {
   backupCorruptedStore,
   backupResetSnapshot,
   createInitialStore,
-  diffRemovedProgress,
+  diffResetProgress,
   loadStore,
   saveStore,
 } from './persistence'
-import { evaluateResetState, reducer } from './reducer'
+import { applyResets, reducer } from './reducer'
 import type { Store } from './types'
 
 export const RESET_EVALUATION_INTERVAL_MS = 60_000
@@ -26,7 +26,7 @@ export const RESET_EVALUATION_INTERVAL_MS = 60_000
 interface InitialState {
   store: Store
   previousProgress: Store['progress']
-  previousResetState: Store['resetState']
+  previousCharacters: Store['characters']
   status: StoreStatus
   message: string | null
   corruptedRaw?: string
@@ -45,17 +45,17 @@ const resolveInitialState = (): InitialState => {
   switch (result.status) {
     case 'ok':
       return {
-        store: evaluateResetState(result.store, now),
+        store: applyResets(result.store, now),
         previousProgress: result.store.progress,
-        previousResetState: result.store.resetState,
+        previousCharacters: result.store.characters,
         status: 'ok',
         message: null,
       }
     case 'recovered':
       return {
-        store: evaluateResetState(result.store, now),
+        store: applyResets(result.store, now),
         previousProgress: result.store.progress,
-        previousResetState: result.store.resetState,
+        previousCharacters: result.store.characters,
         status: 'recovered',
         message: RECOVERED_MESSAGE,
         corruptedRaw: result.corruptedRaw,
@@ -63,9 +63,9 @@ const resolveInitialState = (): InitialState => {
     case 'readonly': {
       const initial = createInitialStore()
       return {
-        store: evaluateResetState(initial, now),
+        store: applyResets(initial, now),
         previousProgress: initial.progress,
-        previousResetState: initial.resetState,
+        previousCharacters: initial.characters,
         status: 'readonly',
         message: READONLY_MESSAGE,
       }
@@ -83,7 +83,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [overrideMessage, setOverrideMessage] = useState<string | null>(null)
   const backedUpRef = useRef(false)
   const previousProgressRef = useRef(initial.previousProgress)
-  const previousResetStateRef = useRef(initial.previousResetState)
+  const previousCharactersRef = useRef(initial.previousCharacters)
 
   // evaluateReset dispatches through the raw `dispatch`, bypassing
   // guardedDispatch, so the displayed store still reflects resets even while
@@ -126,11 +126,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    const resetStateChanged = store.resetState !== previousResetStateRef.current
-    const removedProgress = resetStateChanged
-      ? diffRemovedProgress(previousProgressRef.current, store.progress)
-      : {}
-    previousResetStateRef.current = store.resetState
+    const removedProgress = diffResetProgress(
+      {
+        characters: previousCharactersRef.current,
+        progress: previousProgressRef.current,
+      },
+      store,
+    )
+    previousCharactersRef.current = store.characters
     previousProgressRef.current = store.progress
 
     if (Object.keys(removedProgress).length > 0) {

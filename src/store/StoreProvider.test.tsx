@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DAILY_TASKS } from '../data/projectTasksResolver'
-import { addCharacter } from './actions'
+import { DEFAULT_CHARACTER, storeWithCharacter } from '../test/fixtures'
+import { addCharacter, removeCharacter } from './actions'
 import { useStore } from './context'
 import {
   BACKUP_STORAGE_KEY,
@@ -32,15 +33,59 @@ function Probe() {
 }
 
 function ResetProbe() {
-  const { store, status } = useStore()
+  const { store, gameWeekday, dispatch } = useStore()
   return (
     <div>
-      <p data-testid="status">{status}</p>
-      <p data-testid="daily-period-start">
-        {store.resetState?.dailyPeriodStart ?? 'none'}
-      </p>
+      <p data-testid="progress">{JSON.stringify(store.progress)}</p>
+      <p data-testid="weekday">{gameWeekday}</p>
+      <button onClick={() => dispatch(removeCharacter('char-2'))}>
+        remove
+      </button>
     </div>
   )
+}
+
+// One second before the daily reset on Monday, which is also the weekly one.
+const BEFORE_RESET = new Date('2026-02-01T19:59:59.000Z')
+const AFTER_RESET = new Date('2026-02-01T20:00:01.000Z')
+
+const storeCheckedBeforeReset = () => {
+  const checkedAt = '2026-02-01T10:00:00.000Z'
+  return storeWithCharacter({
+    characters: [
+      DEFAULT_CHARACTER,
+      { ...DEFAULT_CHARACTER, id: 'char-2', name: 'Bob' },
+    ],
+    progress: {
+      'char-1': { [DAILY_TASK_ID]: 2 },
+      'char-2': { [DAILY_TASK_ID]: 1 },
+    },
+    checkedAt: {
+      'char-1': { [DAILY_TASK_ID]: checkedAt },
+      'char-2': { [DAILY_TASK_ID]: checkedAt },
+    },
+  })
+}
+
+const renderBeforeReset = () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(BEFORE_RESET)
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(storeCheckedBeforeReset()))
+  render(
+    <StoreProvider>
+      <ResetProbe />
+    </StoreProvider>,
+  )
+}
+
+const changeVisibility = (visibilityState: DocumentVisibilityState) => {
+  Object.defineProperty(document, 'visibilityState', {
+    value: visibilityState,
+    configurable: true,
+  })
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
 }
 
 describe('StoreProvider / resolveInitialState', () => {
@@ -202,89 +247,36 @@ describe('StoreProvider / evaluateReset wiring', () => {
     expect(clearIntervalSpy).toHaveBeenCalled()
   })
 
-  it('still applies evaluateReset to the displayed store while readonly', () => {
+  it('keeps evaluating while readonly', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-02-01T19:59:00.000Z'))
+    vi.setSystemTime(BEFORE_RESET)
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('SecurityError')
     })
-
     render(
       <StoreProvider>
         <ResetProbe />
       </StoreProvider>,
     )
+    expect(screen.getByTestId('weekday')).toHaveTextContent('0')
 
-    expect(screen.getByTestId('status')).toHaveTextContent('readonly')
-    expect(screen.getByTestId('daily-period-start')).toHaveTextContent(
-      '2026-01-31T20:00:00.000Z',
-    )
+    vi.setSystemTime(AFTER_RESET)
+    changeVisibility('visible')
 
-    vi.setSystemTime(new Date('2026-02-01T20:00:01.000Z'))
-    Object.defineProperty(document, 'visibilityState', {
-      value: 'visible',
-      configurable: true,
-    })
-    act(() => {
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
-
-    expect(screen.getByTestId('status')).toHaveTextContent('readonly')
-    expect(screen.getByTestId('daily-period-start')).toHaveTextContent(
-      '2026-02-01T20:00:00.000Z',
-    )
+    expect(screen.getByTestId('weekday')).toHaveTextContent('1')
   })
 
-  it('applies the reset evaluation once the interval timer fires, without a visibilitychange event', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-02-01T19:59:00.000Z'))
+  it('applies the reset once the interval timer fires, not on a hidden visibilitychange', () => {
+    renderBeforeReset()
+    vi.setSystemTime(AFTER_RESET)
 
-    render(
-      <StoreProvider>
-        <ResetProbe />
-      </StoreProvider>,
-    )
+    changeVisibility('hidden')
+    expect(screen.getByTestId('progress')).toHaveTextContent(DAILY_TASK_ID)
 
-    expect(screen.getByTestId('daily-period-start')).toHaveTextContent(
-      '2026-01-31T20:00:00.000Z',
-    )
-
-    vi.setSystemTime(new Date('2026-02-01T20:00:01.000Z'))
     act(() => {
       vi.advanceTimersByTime(RESET_EVALUATION_INTERVAL_MS)
     })
-
-    expect(screen.getByTestId('daily-period-start')).toHaveTextContent(
-      '2026-02-01T20:00:00.000Z',
-    )
-  })
-
-  it('does not evaluate a reset on a visibilitychange event while the document is not visible', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-02-01T19:59:00.000Z'))
-
-    render(
-      <StoreProvider>
-        <ResetProbe />
-      </StoreProvider>,
-    )
-
-    expect(screen.getByTestId('daily-period-start')).toHaveTextContent(
-      '2026-01-31T20:00:00.000Z',
-    )
-
-    vi.setSystemTime(new Date('2026-02-01T20:00:01.000Z'))
-    Object.defineProperty(document, 'visibilityState', {
-      value: 'hidden',
-      configurable: true,
-    })
-    act(() => {
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
-
-    expect(screen.getByTestId('daily-period-start')).toHaveTextContent(
-      '2026-01-31T20:00:00.000Z',
-    )
+    expect(screen.getByTestId('progress')).not.toHaveTextContent(DAILY_TASK_ID)
   })
 })
 
@@ -302,9 +294,8 @@ describe('StoreProvider / reset backup wiring', () => {
         { id: 'char-1', name: 'Alice', createdAt: '2026-01-01T00:00:00.000Z' },
       ],
       progress: { 'char-1': { [DAILY_TASK_ID]: 2 } },
-      resetState: {
-        dailyPeriodStart: '2026-02-02T20:00:00.000Z',
-        weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
+      checkedAt: {
+        'char-1': { [DAILY_TASK_ID]: '2026-02-03T00:00:00.000Z' },
       },
     })
     localStorage.setItem(STORAGE_KEY, raw)
@@ -331,5 +322,20 @@ describe('StoreProvider / reset backup wiring', () => {
       expect(screen.getByRole('status')).toHaveTextContent(SAVE_ERROR_MESSAGE)
     })
     expect(localStorage.getItem(STORAGE_KEY)).toBe(raw)
+  })
+
+  it('backs up entries removed by a reset, but not by removing a character', () => {
+    renderBeforeReset()
+    expect(localStorage.getItem(RESET_BACKUP_STORAGE_KEY)).toBeNull()
+
+    vi.setSystemTime(AFTER_RESET)
+    changeVisibility('visible')
+    const backup = localStorage.getItem(RESET_BACKUP_STORAGE_KEY)
+    expect(JSON.parse(backup ?? 'null').progress).toEqual(
+      storeCheckedBeforeReset().progress,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'remove' }))
+    expect(localStorage.getItem(RESET_BACKUP_STORAGE_KEY)).toBe(backup)
   })
 })
