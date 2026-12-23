@@ -217,6 +217,15 @@ export const PROJECT_TASKS = [
     optional: false,
   },
   {
+    id: 'material_store',
+    upstreamIds: [],
+    category: 'weekly',
+    label: '🧪 Material Store (Buy Fusion Agents)',
+    color: 'gold',
+    maxProgress: 1,
+    optional: false,
+  },
+  {
     id: 'orb_store',
     upstreamIds: ['weekly_orb_store'],
     category: 'weekly',
