@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { emptyStore, storeWithCharacter } from '../test/fixtures'
+import {
+  ALL_TASKS_WEEKDAY,
+  emptyStore,
+  storeWithCharacter,
+} from '../test/fixtures'
 import {
   addCharacter,
   duplicateCharacter,
@@ -17,6 +21,7 @@ const renderWithContext = (overrides: Partial<StoreContextValue> = {}) => {
     store: emptyStore(),
     status: 'ok',
     message: null,
+    gameWeekday: ALL_TASKS_WEEKDAY,
     dispatch,
     ...overrides,
   }

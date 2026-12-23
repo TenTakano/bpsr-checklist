@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   getCurrentDailyPeriodStart,
   getCurrentWeeklyPeriodStart,
+  getGameWeekday,
 } from './resetConfig'
 
 describe('getCurrentDailyPeriodStart', () => {
@@ -74,4 +75,15 @@ describe('getCurrentWeeklyPeriodStart', () => {
       expect(getCurrentWeeklyPeriodStart(new Date(now))).toBe(expected)
     },
   )
+})
+
+describe('getGameWeekday', () => {
+  it.each([
+    { jst: '2026-02-06T04:59:00+09:00', expected: 4 },
+    { jst: '2026-02-06T05:00:00+09:00', expected: 5 },
+    { jst: '2026-02-02T04:59:00+09:00', expected: 0 },
+    { jst: '2026-02-02T05:00:00+09:00', expected: 1 },
+  ])('rolls over at JST 05:00 ($jst)', ({ jst, expected }) => {
+    expect(getGameWeekday(new Date(jst))).toBe(expected)
+  })
 })

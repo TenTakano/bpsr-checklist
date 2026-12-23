@@ -8,6 +8,7 @@ export interface StoreContextValue {
   store: Store
   status: StoreStatus
   message: string | null
+  gameWeekday: number
   dispatch: (action: Action) => void
 }
 

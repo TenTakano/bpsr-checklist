@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { DAILY_TASKS, WEEKLY_TASKS } from '../data/projectTasksResolver'
-import { emptyStore, storeWithCharacter } from '../test/fixtures'
+import {
+  ALL_TASKS_WEEKDAY,
+  emptyStore,
+  storeWithCharacter,
+} from '../test/fixtures'
 import { StoreContext, type StoreContextValue } from '../store/context'
 import type { Character } from '../store/schema'
 import { SummaryPanel } from './SummaryPanel'
@@ -19,6 +23,7 @@ const renderWithContext = (overrides: Partial<StoreContextValue> = {}) => {
     store: emptyStore(),
     status: 'ok',
     message: null,
+    gameWeekday: ALL_TASKS_WEEKDAY,
     dispatch,
     ...overrides,
   }

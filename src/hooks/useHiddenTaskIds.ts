@@ -3,12 +3,13 @@ import { getUnavailableTaskIds } from '../domain/unavailableTasks'
 import { useStore } from '../store/context'
 
 export const useHiddenTaskIds = (): string[] => {
-  const { hiddenTaskIds, isRegressionRaidMerged } = useStore().store
+  const { store, gameWeekday } = useStore()
+  const { hiddenTaskIds, isRegressionRaidMerged } = store
   return useMemo(
     () => [
       ...(hiddenTaskIds ?? []),
-      ...getUnavailableTaskIds({ isRegressionRaidMerged }),
+      ...getUnavailableTaskIds({ isRegressionRaidMerged }, gameWeekday),
     ],
-    [hiddenTaskIds, isRegressionRaidMerged],
+    [hiddenTaskIds, isRegressionRaidMerged, gameWeekday],
   )
 }

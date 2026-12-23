@@ -30,6 +30,10 @@ for (const definition of PROJECT_TASKS) {
     color: definition.color,
     maxProgress: definition.maxProgress,
     optional: definition.optional,
+    availableWeekdays:
+      'availableWeekdays' in definition
+        ? definition.availableWeekdays
+        : undefined,
   }
 
   if (definition.category === 'daily') {

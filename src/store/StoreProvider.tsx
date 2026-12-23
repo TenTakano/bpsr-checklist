@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useReducer,
@@ -6,7 +7,8 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { evaluateReset } from './actions'
+import { getGameWeekday } from '../data/resetConfig'
+import { evaluateReset, type Action } from './actions'
 import { StoreContext, type StoreStatus } from './context'
 import {
   backupCorruptedStore,
@@ -75,6 +77,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [initial] = useState(resolveInitialState)
   const [store, dispatch] = useReducer(reducer, initial.store)
   const [status, setStatus] = useState(initial.status)
+  const [gameWeekday, setGameWeekday] = useState(() =>
+    getGameWeekday(new Date()),
+  )
   const [overrideMessage, setOverrideMessage] = useState<string | null>(null)
   const backedUpRef = useRef(false)
   const previousProgressRef = useRef(initial.previousProgress)
@@ -84,7 +89,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // guardedDispatch, so the displayed store still reflects resets even while
   // readonly (only persistence is skipped, via the save effect below).
   useEffect(() => {
-    const evaluate = () => dispatch(evaluateReset(new Date()))
+    const evaluate = () => {
+      const now = new Date()
+      setGameWeekday(getGameWeekday(now))
+      dispatch(evaluateReset(now))
+    }
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         evaluate()
@@ -145,12 +154,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })
   }, [store, status, initial.corruptedRaw])
 
-  const guardedDispatch = useMemo(() => {
-    if (status === 'readonly') {
-      return () => {}
-    }
-    return dispatch
-  }, [status])
+  // setProgress can apply the daily reset before the next interval tick, so the
+  // weekday has to move along with it.
+  const guardedDispatch = useCallback(
+    (action: Action) => {
+      if (status === 'readonly') {
+        return
+      }
+      setGameWeekday(getGameWeekday(new Date()))
+      dispatch(action)
+    },
+    [status],
+  )
 
   const message = overrideMessage ?? initial.message
 
@@ -159,9 +174,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       store,
       status,
       message,
+      gameWeekday,
       dispatch: guardedDispatch,
     }),
-    [store, status, message, guardedDispatch],
+    [store, status, message, gameWeekday, guardedDispatch],
   )
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

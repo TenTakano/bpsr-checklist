@@ -8,6 +8,9 @@ export const emptyStore = (): Store => ({
   progress: {},
 })
 
+// Friday: every weekday-limited task is playable.
+export const ALL_TASKS_WEEKDAY = 5
+
 export const DEFAULT_CHARACTER: Character = {
   id: 'char-1',
   name: 'Alice',

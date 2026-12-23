@@ -14,12 +14,20 @@ export const TaskIdSchema = z
       'id にはプロトタイプ汚染につながる __proto__ / constructor / prototype は使用できません',
   })
 
+export const AvailableWeekdaysSchema = z
+  .array(z.number().int().min(0).max(6))
+  .min(1)
+  .refine((weekdays) => new Set(weekdays).size === weekdays.length, {
+    message: 'availableWeekdays に重複があります',
+  })
+
 export const TaskSchema = z.strictObject({
   id: TaskIdSchema,
   label: z.string().min(1),
   color: z.string().min(1),
   maxProgress: z.number().int().positive(),
   optional: z.boolean(),
+  availableWeekdays: AvailableWeekdaysSchema.optional(),
 })
 
 export type Task = z.infer<typeof TaskSchema>

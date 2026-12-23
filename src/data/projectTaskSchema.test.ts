@@ -103,6 +103,13 @@ describe('createProjectTaskDefinitionsSchema', () => {
     expect(result.success).toBe(true)
   })
 
+  it('accepts a weekly upstream task listed as daily when it has availableWeekdays', () => {
+    const result = parse([
+      buildWeeklyA({ category: 'daily', availableWeekdays: [5] }),
+    ])
+    expect(result.success).toBe(true)
+  })
+
   it.each(['label', 'color', 'maxProgress', 'optional', 'category'] as const)(
     'rejects a definition missing the required field %s (zod default required-field error)',
     (missingField) => {
@@ -166,6 +173,21 @@ describe('createProjectTaskDefinitionsSchema', () => {
       'a non-empty upstreamIds entry whose declared category (daily) does not match the resolved category (weekly)',
       [buildWeeklyA({ category: 'daily' })],
       /category .*が upstreamIds から解決されるカテゴリと一致しません/,
+    ],
+    [
+      'a daily upstream task listed as weekly even with availableWeekdays',
+      [buildDailyA({ category: 'weekly', availableWeekdays: [5] })],
+      /一致しません/,
+    ],
+    [
+      'an empty availableWeekdays',
+      [buildDailyA({ availableWeekdays: [] })],
+      /./,
+    ],
+    [
+      'duplicate availableWeekdays',
+      [buildDailyA({ availableWeekdays: [5, 5] })],
+      /重複があります/,
     ],
   ] satisfies [string, ProjectTaskDefinition[], RegExp][])(
     'rejects %s',

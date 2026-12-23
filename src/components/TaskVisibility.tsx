@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import { getTaskLabel } from '../data/taskLabel'
+import { formatAvailableWeekdays, getTaskLabel } from '../data/taskLabel'
 import type { TaskCategory } from '../data/taskLookup'
 import { DAILY_TASKS, WEEKLY_TASKS } from '../data/projectTasksResolver'
 import type { Task } from '../data/taskSchema'
-import { getUnavailableTaskIds } from '../domain/unavailableTasks'
+import { getUnselectedRaidTaskIds } from '../domain/unavailableTasks'
 import {
   setRegressionRaidMerged,
   setTaskDetailedCount,
@@ -18,9 +18,9 @@ export function TaskVisibility() {
   const isReadOnly = status === 'readonly'
   const hiddenTaskIds = new Set(store.hiddenTaskIds ?? [])
   const detailedCountTaskIds = new Set(store.detailedCountTaskIds ?? [])
-  const unavailableTaskIds = getUnavailableTaskIds(store)
-  const availableTasks = (tasks: Task[]) =>
-    tasks.filter((task) => !unavailableTaskIds.has(task.id))
+  const unselectedRaidTaskIds = getUnselectedRaidTaskIds(store)
+  const listedTasks = (tasks: Task[]) =>
+    tasks.filter((task) => !unselectedRaidTaskIds.has(task.id))
 
   return (
     <section aria-label="タスク表示" className="task-visibility">
@@ -28,7 +28,7 @@ export function TaskVisibility() {
       <TaskVisibilitySection
         title="デイリー"
         category="daily"
-        tasks={availableTasks(DAILY_TASKS)}
+        tasks={listedTasks(DAILY_TASKS)}
         hiddenTaskIds={hiddenTaskIds}
         detailedCountTaskIds={detailedCountTaskIds}
         isReadOnly={isReadOnly}
@@ -37,7 +37,7 @@ export function TaskVisibility() {
       <TaskVisibilitySection
         title="ウィークリー"
         category="weekly"
-        tasks={availableTasks(WEEKLY_TASKS)}
+        tasks={listedTasks(WEEKLY_TASKS)}
         hiddenTaskIds={hiddenTaskIds}
         detailedCountTaskIds={detailedCountTaskIds}
         isReadOnly={isReadOnly}
@@ -116,6 +116,12 @@ function TaskVisibilitySection({
               />
               <label htmlFor={inputId} className="task-visibility-label">
                 {label}
+                {task.availableWeekdays !== undefined && (
+                  <span className="task-visibility-detail-label">
+                    {' '}
+                    {formatAvailableWeekdays(task.availableWeekdays)}
+                  </span>
+                )}
               </label>
               {task.maxProgress >= 2 && (
                 <TaskDetailedCountToggle
