@@ -19,6 +19,7 @@ const buildDefinition = (
   maxProgress: 2,
   optional: false,
   category: 'daily',
+  resetCycle: 'daily',
   ...overrides,
 })
 
@@ -64,6 +65,7 @@ describe('resolveProjectTasks', () => {
         maxProgress: 1,
         optional: false,
         category: 'weekly',
+        resetCycle: 'weekly',
       },
     ]
     const result = resolveProjectTasks(definitions)
@@ -75,6 +77,7 @@ describe('resolveProjectTasks', () => {
         color: 'blue',
         maxProgress: 2,
         optional: false,
+        resetCycle: 'daily',
       },
     ])
     expect(result.weekly).toEqual([
@@ -84,6 +87,7 @@ describe('resolveProjectTasks', () => {
         color: 'gold',
         maxProgress: 1,
         optional: false,
+        resetCycle: 'weekly',
       },
     ])
   })
@@ -95,6 +99,7 @@ describe('resolveProjectTasks', () => {
         color: 'purple',
         maxProgress: 9,
         optional: true,
+        resetCycle: 'daily',
       }),
     ]
     const result = resolveProjectTasks(definitions)
@@ -105,6 +110,7 @@ describe('resolveProjectTasks', () => {
       color: 'purple',
       maxProgress: 9,
       optional: true,
+      resetCycle: 'daily',
     })
   })
 
@@ -118,6 +124,7 @@ describe('resolveProjectTasks', () => {
         maxProgress: 5,
         optional: false,
         category: 'daily',
+        resetCycle: 'daily',
       },
     ]
     const result = resolveProjectTasks(definitions)
@@ -129,6 +136,7 @@ describe('resolveProjectTasks', () => {
         color: 'blue',
         maxProgress: 5,
         optional: false,
+        resetCycle: 'daily',
       },
     ])
   })
@@ -143,6 +151,7 @@ describe('resolveProjectTasks', () => {
         maxProgress: 3,
         optional: true,
         category: 'weekly',
+        resetCycle: 'weekly',
       },
     ]
     const result = resolveProjectTasks(definitions)
@@ -154,6 +163,7 @@ describe('resolveProjectTasks', () => {
         color: 'purple',
         maxProgress: 3,
         optional: true,
+        resetCycle: 'weekly',
       },
     ])
     expect(result.daily).toEqual([])
@@ -170,6 +180,7 @@ describe('resolveProjectTasks', () => {
         maxProgress: 1,
         optional: false,
         category: 'daily',
+        resetCycle: 'daily',
       },
     ]
     const result = resolveProjectTasks(definitions)
@@ -190,6 +201,7 @@ describe('resolveProjectTasks', () => {
         maxProgress: 1,
         optional: false,
         category: 'daily',
+        resetCycle: 'daily',
       },
     ]
     expect(() =>
@@ -221,6 +233,7 @@ describe('validateProjectTaskDefinitions', () => {
         maxProgress: 1,
         optional: false,
         category: 'daily',
+        resetCycle: 'daily',
       },
     ]
     expect(() =>
@@ -241,6 +254,7 @@ describe('validateProjectTaskDefinitions', () => {
         // definition is invalid for two reasons: the reference-integrity
         // check must win and report the unknown upstreamId.
         category: 'weekly',
+        resetCycle: 'weekly',
       },
     ]
     expect(() =>
@@ -274,6 +288,7 @@ describe('findUnmappedUpstreamIds', () => {
         id: 'weekly_a',
         upstreamIds: ['weekly_a'],
         category: 'weekly',
+        resetCycle: 'weekly',
       }),
     ]
     expect(
@@ -288,6 +303,7 @@ describe('findUnmappedUpstreamIds', () => {
         id: 'weekly_a',
         upstreamIds: ['weekly_a'],
         category: 'weekly',
+        resetCycle: 'weekly',
       }),
     ]
     expect(

@@ -12,6 +12,7 @@ const buildTask = (id: string): Task => ({
   color: 'blue',
   maxProgress: 1,
   optional: false,
+  resetCycle: 'daily',
 })
 
 const TASKS: Task[] = [buildTask('a'), buildTask('b'), buildTask('c')]

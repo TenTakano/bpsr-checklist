@@ -73,6 +73,7 @@ export function resolveProjectTasks(
       color: definition.color,
       maxProgress: definition.maxProgress,
       optional: definition.optional,
+      resetCycle: definition.resetCycle,
       availableWeekdays: definition.availableWeekdays,
     }
     pushByCategory(definition.category, task)

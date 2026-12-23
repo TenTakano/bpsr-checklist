@@ -28,6 +28,7 @@ const buildDailyA = (
   maxProgress: 1,
   optional: false,
   category: 'daily',
+  resetCycle: 'daily',
   ...overrides,
 })
 
@@ -41,6 +42,7 @@ const buildProjectOnly = (
   maxProgress: 1,
   optional: false,
   category: 'daily',
+  resetCycle: 'daily',
   ...overrides,
 })
 
@@ -54,6 +56,7 @@ const buildWeeklyA = (
   maxProgress: 1,
   optional: false,
   category: 'weekly',
+  resetCycle: 'weekly',
   ...overrides,
 })
 
@@ -73,6 +76,7 @@ describe('createProjectTaskDefinitionsSchema', () => {
         maxProgress: 5,
         optional: false,
         category: 'daily',
+        resetCycle: 'daily',
       },
     ])
     expect(result.success).toBe(true)
@@ -86,7 +90,7 @@ describe('createProjectTaskDefinitionsSchema', () => {
     expect(result.success).toBe(true)
   })
 
-  it('accepts a project-only task with all five required fields specified', () => {
+  it('accepts a project-only task with all required fields specified', () => {
     const result = parse([buildProjectOnly()])
     expect(result.success).toBe(true)
   })
@@ -110,7 +114,14 @@ describe('createProjectTaskDefinitionsSchema', () => {
     expect(result.success).toBe(true)
   })
 
-  it.each(['label', 'color', 'maxProgress', 'optional', 'category'] as const)(
+  it.each([
+    'label',
+    'color',
+    'maxProgress',
+    'optional',
+    'category',
+    'resetCycle',
+  ] as const)(
     'rejects a definition missing the required field %s (zod default required-field error)',
     (missingField) => {
       const fullDefinition = buildDailyA()
@@ -145,6 +156,7 @@ describe('createProjectTaskDefinitionsSchema', () => {
           maxProgress: 1,
           optional: false,
           category: 'daily',
+          resetCycle: 'daily',
         },
       ],
       /daily\/weekly を跨いでいます/,

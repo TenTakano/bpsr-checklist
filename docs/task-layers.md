@@ -11,7 +11,7 @@
 
 `projectTasks.ts` のエントリは `upstreamIds` を空配列にすることで、upstream 側に対応するタスクを持たない「プロジェクト独自タスク」（例: 日本版のみに存在するタスク）として定義できます。
 
-独自タスクのエントリでは、upstream から値を導出できないため以下 5 フィールドすべての明示指定が必須です。
+独自タスクのエントリでは、upstream から値を導出できないため以下 6 フィールドすべての明示指定が必須です。
 
 - `label`
 - `color`
@@ -19,7 +19,13 @@
 - `optional`
 - `category`（`'daily' | 'weekly'`）: このエントリを daily/weekly のどちらに分類するかを指定します。upstream 由来タスクのように `upstreamIds` から解決できないため、独自タスクでは明示が必須です。
 
-`category` という名前は既存の `TaskCategory` 型（`src/data/taskLookup.ts`）の語彙に合わせたものです。Issue #91 でリセット周期を扱う設計が入る際、このフィールドはその設計へ統合・改名される可能性があります。
+- `resetCycle`（`'daily' | 'weekly'`）: 進捗をリセットする周期を指定します。
+
+`category` という名前は既存の `TaskCategory` 型（`src/data/taskLookup.ts`）の語彙に合わせたものです。
+
+## リセット周期
+
+`category` は表示の区分、`resetCycle` はリセットの周期です。現状は全エントリで同じ値です。
 
 ## 曜日限定タスク
 
@@ -34,7 +40,7 @@ S1〜S3 の回帰レイドは、個別の 3 行（`s1_raid` / `s2_raid` / `s3_ra
 
 ## 全フィールド明示必須（フォールバックなし）
 
-`projectTasks.ts` は `label` / `color` / `maxProgress` / `optional` / `category` の source of truth であり、すべてのエントリ（upstream 由来・独自タスクの両方）でこの 5 フィールド全てを明示指定します。`upstreamIds` が非空のエントリでも、本家と同じ値を使う場合は upstream 側の値をコピーして書きます。
+`projectTasks.ts` は `label` / `color` / `maxProgress` / `optional` / `category` / `resetCycle` の source of truth であり、すべてのエントリ（upstream 由来・独自タスクの両方）でこの 6 フィールド全てを明示指定します。`upstreamIds` が非空のエントリでも、本家と同じ値を使う場合は upstream 側の値をコピーして書きます。
 
 resolver（`projectTasksResolver.ts`）はフォールバック計算を一切行いません。Task の構築は `projectTasks.ts` の明示値をそのまま使う一本の処理で、独自タスク/upstream 由来タスクで分岐しません。ミラーリングレイヤー（`upstreamTasks.json`）は値のフォールバック元ではなく、参照整合性（`upstreamIds` の実在確認）とカテゴリ一致（後述）の検証専用です。この検証は `resolveProjectTasks()` には含まれず、`projectTasks.test.ts` が `validateProjectTaskDefinitions()` を呼び出すことでテスト時にのみ実行されます。
 
@@ -56,4 +62,4 @@ resolver（`projectTasksResolver.ts`）はフォールバック計算を一切�
 - 参照整合性: `projectTasks.ts` の `upstreamIds` が指す id は `upstreamTasks.json` に実在すること。この検証は `validateProjectTaskDefinitions()` の冒頭・スキーマ検証より前に行われるため、参照整合性違反と category 不一致の両方に該当するエントリでは参照整合性エラーが先に報告される。
 - 未マッピング検出: `upstreamTasks.json` に存在する id が `projectTasks.ts` のどのエントリからも参照されておらず、かつ `EXCLUDED_UPSTREAM_IDS`（`projectTasks.ts`）にも含まれていない場合、テストが失敗する。
 - 除外機構: `EXCLUDED_UPSTREAM_IDS` は「プロジェクトタスクとして意図的に出さない」upstream id の集合。未マッピング検出の対象から除外される。`EXCLUDED_UPSTREAM_IDS` の id が `projectTasks.ts` の何らかの `upstreamIds` と重複している場合、および `EXCLUDED_UPSTREAM_IDS` の id が `upstreamTasks.json` に実在しない場合は、それぞれテストが失敗する。
-- 独自タスクの必須フィールド: `upstreamIds` が空のエントリは `label` / `color` / `maxProgress` / `optional` / `category` の 5 フィールドすべての明示指定が必須。いずれか欠けている場合は検証エラー（テスト失敗）になる。
+- 独自タスクの必須フィールド: `upstreamIds` が空のエントリは `label` / `color` / `maxProgress` / `optional` / `category` / `resetCycle` の 6 フィールドすべての明示指定が必須。いずれか欠けている場合は検証エラー（テスト失敗）になる。

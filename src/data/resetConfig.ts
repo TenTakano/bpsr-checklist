@@ -42,6 +42,16 @@ export const getCurrentWeeklyPeriodStart = (now: Date): string => {
   return fromJstShifted(shiftedStart).toISOString()
 }
 
+export type ResetCycle = 'daily' | 'weekly'
+
+export const getCurrentPeriodStart = (
+  resetCycle: ResetCycle,
+  now: Date,
+): string =>
+  resetCycle === 'daily'
+    ? getCurrentDailyPeriodStart(now)
+    : getCurrentWeeklyPeriodStart(now)
+
 // The game day rolls over at the daily reset, not at midnight.
 export const getGameWeekday = (now: Date): number =>
   mostRecentJstHourInstant(now, DAILY_RESET_HOUR_JST).getUTCDay()

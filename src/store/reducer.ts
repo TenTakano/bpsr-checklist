@@ -1,8 +1,9 @@
 import {
   getCurrentDailyPeriodStart,
   getCurrentWeeklyPeriodStart,
+  type ResetCycle,
 } from '../data/resetConfig'
-import { getTaskCategory, type TaskCategory } from '../data/taskLookup'
+import { getTaskResetCycle } from '../data/taskLookup'
 import { moveIdInOrder, resolveTaskOrderIds } from '../data/taskOrder'
 import { moveMergedRaidToFirstSeparateRaid } from '../domain/unavailableTasks'
 import type { Action } from './actions'
@@ -50,15 +51,15 @@ const shouldResetPeriod = (
   return !Number.isNaN(storedTime) && storedTime < currentTime
 }
 
-interface RemoveCategoriesResult {
+interface RemoveResetCyclesResult {
   progress: Store['progress']
   changed: boolean
 }
 
-const removeCategoriesFromProgress = (
+const removeResetCyclesFromProgress = (
   progress: Store['progress'],
-  categoriesToReset: ReadonlySet<TaskCategory>,
-): RemoveCategoriesResult => {
+  resetCyclesToApply: ReadonlySet<ResetCycle>,
+): RemoveResetCyclesResult => {
   const nextProgress: Store['progress'] = {}
   let changed = false
 
@@ -66,8 +67,8 @@ const removeCategoriesFromProgress = (
     const remaining: Record<string, number> = {}
     let characterChanged = false
     for (const [taskId, value] of Object.entries(taskProgress)) {
-      const category = getTaskCategory(taskId)
-      if (category !== null && categoriesToReset.has(category)) {
+      const resetCycle = getTaskResetCycle(taskId)
+      if (resetCycle !== null && resetCyclesToApply.has(resetCycle)) {
         characterChanged = true
       } else {
         remaining[taskId] = value
@@ -96,14 +97,14 @@ export const evaluateResetState = (store: Store, now: Date): Store => {
     return store
   }
 
-  const categoriesToReset = new Set<TaskCategory>()
+  const resetCyclesToApply = new Set<ResetCycle>()
   if (
     shouldResetPeriod(
       store.resetState?.dailyPeriodStart,
       currentDailyPeriodStart,
     )
   ) {
-    categoriesToReset.add('daily')
+    resetCyclesToApply.add('daily')
   }
   if (
     shouldResetPeriod(
@@ -111,14 +112,14 @@ export const evaluateResetState = (store: Store, now: Date): Store => {
       currentWeeklyPeriodStart,
     )
   ) {
-    categoriesToReset.add('weekly')
+    resetCyclesToApply.add('weekly')
   }
 
   let progress = store.progress
-  if (categoriesToReset.size > 0) {
-    const result = removeCategoriesFromProgress(
+  if (resetCyclesToApply.size > 0) {
+    const result = removeResetCyclesFromProgress(
       store.progress,
-      categoriesToReset,
+      resetCyclesToApply,
     )
     if (result.changed) {
       progress = result.progress
