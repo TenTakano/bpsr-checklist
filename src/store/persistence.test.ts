@@ -622,6 +622,29 @@ describe('loadStore', () => {
   })
 })
 
+describe('loadStore / isRegressionRaidMerged', () => {
+  it.each([
+    { stored: true, expected: true },
+    { stored: 'true', expected: undefined },
+  ])(
+    'loads $stored as $expected without wiping the rest of the store',
+    ({ stored, expected }) => {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ ...sampleStore(), isRegressionRaidMerged: stored }),
+      )
+
+      const result = loadStore()
+
+      expect(result.status).toBe('ok')
+      if (result.status === 'ok') {
+        expect(result.store.isRegressionRaidMerged).toBe(expected)
+        expect(result.store.progress).toEqual(sampleStore().progress)
+      }
+    },
+  )
+})
+
 describe('backupCorruptedStore', () => {
   it('writes the corrupted raw value to the backup key', () => {
     const result = backupCorruptedStore('{not valid json')

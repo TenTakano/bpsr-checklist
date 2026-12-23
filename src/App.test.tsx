@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
-import { DAILY_TASKS } from './data/projectTasksResolver'
+import { DAILY_TASKS, WEEKLY_TASKS } from './data/projectTasksResolver'
 import { getTaskLabel } from './data/taskLabel'
 import { RECOVERED_MESSAGE } from './store/StoreProvider'
 import { STORAGE_KEY } from './store/persistence'
@@ -189,6 +189,50 @@ describe('App / タスク表示設定とマトリクスの連動', () => {
 
     await user.click(screen.getByRole('button', { name: '閉じる' }))
     expect(screen.queryByTitle(taskLabel)).not.toBeInTheDocument()
+  })
+})
+
+describe('App / 回帰レイドのまとめ表示', () => {
+  it('切り替えるとマトリクス・サマリー・表示設定に反映し、進捗は別々に保つ', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const findTask = (id: string) => {
+      const task = WEEKLY_TASKS.find((candidate) => candidate.id === id)
+      if (task === undefined) {
+        throw new Error(`task not found: ${id}`)
+      }
+      return getTaskLabel(task)
+    }
+    const separateLabel = findTask('s1_raid')
+    const mergedLabel = findTask('regression_raid')
+    const weeklySummary = () =>
+      screen.getByRole('progressbar', { name: 'ウィークリーの全体進捗' })
+        .nextElementSibling
+    const toggleMerge = async () => {
+      await user.click(screen.getByRole('button', { name: '設定を開く' }))
+      await user.click(screen.getByLabelText('回帰レイドをまとめて表示する'))
+    }
+    const closeSettings = () =>
+      user.click(screen.getByRole('button', { name: '閉じる' }))
+
+    await user.click(
+      screen.getByRole('button', { name: `NoName ${separateLabel}` }),
+    )
+    const separateTotal = WEEKLY_TASKS.length - 1
+    expect(weeklySummary()).toHaveTextContent(`1 / ${separateTotal}`)
+
+    await toggleMerge()
+    expect(screen.getByLabelText(mergedLabel)).toBeInTheDocument()
+    expect(screen.queryByLabelText(separateLabel)).not.toBeInTheDocument()
+    await closeSettings()
+    expect(screen.getByTitle(mergedLabel)).toBeInTheDocument()
+    expect(screen.queryByTitle(separateLabel)).not.toBeInTheDocument()
+    expect(weeklySummary()).toHaveTextContent(`0 / ${WEEKLY_TASKS.length - 3}`)
+
+    await toggleMerge()
+    await closeSettings()
+    expect(screen.queryByTitle(mergedLabel)).not.toBeInTheDocument()
+    expect(weeklySummary()).toHaveTextContent(`1 / ${separateTotal}`)
   })
 })
 

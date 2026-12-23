@@ -72,6 +72,7 @@ describe('TaskVisibility / readonly mode', () => {
   it('disables every checkbox when the store is readonly', () => {
     renderWithContext({ store: storeWithCharacter(), status: 'readonly' })
     expect(screen.getByLabelText(DAILY_TASK_LABEL)).toBeDisabled()
+    expect(screen.getByLabelText('回帰レイドをまとめて表示する')).toBeDisabled()
   })
 
   it('disables the detailed count checkbox when the store is readonly', () => {

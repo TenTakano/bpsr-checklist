@@ -21,6 +21,13 @@
 
 `category` という名前は既存の `TaskCategory` 型（`src/data/taskLookup.ts`）の語彙に合わせたものです。Issue #91 でリセット周期を扱う設計が入る際、このフィールドはその設計へ統合・改名される可能性があります。
 
+## 回帰レイドの統合表示
+
+S1〜S3 の回帰レイドは、個別の 3 行（`s1_raid` / `s2_raid` / `s3_raid`）と統合した 1 行（`regression_raid`）の両方をプロジェクトタスクとして定義し、設定（`isRegressionRaidMerged`、既定は個別）で選んだ側だけを表示する。
+
+- 出さない側の id は `src/domain/unavailableTasks.ts` が返し、表示・集計・表示設定の一覧から除く。保存データの `hiddenTaskIds` には書き込まない。
+- 進捗は id ごとに別々に持ち、切り替えても引き継がない。
+
 ## 全フィールド明示必須（フォールバックなし）
 
 `projectTasks.ts` は `label` / `color` / `maxProgress` / `optional` / `category` の source of truth であり、すべてのエントリ（upstream 由来・独自タスクの両方）でこの 5 フィールド全てを明示指定します。`upstreamIds` が非空のエントリでも、本家と同じ値を使う場合は upstream 側の値をコピーして書きます。

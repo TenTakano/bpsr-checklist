@@ -1,8 +1,14 @@
+import type { ReactNode } from 'react'
 import { getTaskLabel } from '../data/taskLabel'
 import type { TaskCategory } from '../data/taskLookup'
 import { DAILY_TASKS, WEEKLY_TASKS } from '../data/projectTasksResolver'
 import type { Task } from '../data/taskSchema'
-import { setTaskDetailedCount, setTaskHidden } from '../store/actions'
+import { getUnavailableTaskIds } from '../domain/unavailableTasks'
+import {
+  setRegressionRaidMerged,
+  setTaskDetailedCount,
+  setTaskHidden,
+} from '../store/actions'
 import { useStore, type StoreContextValue } from '../store/context'
 
 type Dispatch = StoreContextValue['dispatch']
@@ -12,6 +18,9 @@ export function TaskVisibility() {
   const isReadOnly = status === 'readonly'
   const hiddenTaskIds = new Set(store.hiddenTaskIds ?? [])
   const detailedCountTaskIds = new Set(store.detailedCountTaskIds ?? [])
+  const unavailableTaskIds = getUnavailableTaskIds(store)
+  const availableTasks = (tasks: Task[]) =>
+    tasks.filter((task) => !unavailableTaskIds.has(task.id))
 
   return (
     <section aria-label="タスク表示" className="task-visibility">
@@ -19,7 +28,7 @@ export function TaskVisibility() {
       <TaskVisibilitySection
         title="デイリー"
         category="daily"
-        tasks={DAILY_TASKS}
+        tasks={availableTasks(DAILY_TASKS)}
         hiddenTaskIds={hiddenTaskIds}
         detailedCountTaskIds={detailedCountTaskIds}
         isReadOnly={isReadOnly}
@@ -28,12 +37,31 @@ export function TaskVisibility() {
       <TaskVisibilitySection
         title="ウィークリー"
         category="weekly"
-        tasks={WEEKLY_TASKS}
+        tasks={availableTasks(WEEKLY_TASKS)}
         hiddenTaskIds={hiddenTaskIds}
         detailedCountTaskIds={detailedCountTaskIds}
         isReadOnly={isReadOnly}
         dispatch={dispatch}
-      />
+      >
+        <div className="task-visibility-item">
+          <input
+            id="merge-regression-raid"
+            type="checkbox"
+            className="checkbox-input"
+            checked={store.isRegressionRaidMerged ?? false}
+            disabled={isReadOnly}
+            onChange={(event) =>
+              dispatch(setRegressionRaidMerged(event.target.checked))
+            }
+          />
+          <label
+            htmlFor="merge-regression-raid"
+            className="task-visibility-label"
+          >
+            回帰レイドをまとめて表示する
+          </label>
+        </div>
+      </TaskVisibilitySection>
     </section>
   )
 }
@@ -46,6 +74,7 @@ interface TaskVisibilitySectionProps {
   detailedCountTaskIds: Set<string>
   isReadOnly: boolean
   dispatch: Dispatch
+  children?: ReactNode
 }
 
 function TaskVisibilitySection({
@@ -56,6 +85,7 @@ function TaskVisibilitySection({
   detailedCountTaskIds,
   isReadOnly,
   dispatch,
+  children,
 }: TaskVisibilitySectionProps) {
   return (
     <div className="task-visibility-section">
@@ -66,6 +96,7 @@ function TaskVisibilitySection({
       >
         {title}
       </h4>
+      {children}
       <ul className="task-visibility-list">
         {tasks.map((task) => {
           const label = getTaskLabel(task)

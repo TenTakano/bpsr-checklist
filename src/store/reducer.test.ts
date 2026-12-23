@@ -9,6 +9,7 @@ import {
   removeCharacter,
   renameCharacter,
   setProgress,
+  setRegressionRaidMerged,
   setTaskDetailedCount,
   setTaskHidden,
 } from './actions'
@@ -301,6 +302,38 @@ describe('reducer / setTaskDetailedCount', () => {
     const store = emptyStore()
     const result = reducer(store, setTaskDetailedCount(DAILY_TASK_ID, false))
     expect(result).toBe(store)
+  })
+})
+
+describe('reducer / setRegressionRaidMerged', () => {
+  it('switches the merged display and returns the same store when unchanged', () => {
+    const store = emptyStore()
+    expect(reducer(store, setRegressionRaidMerged(false))).toBe(store)
+
+    const merged = reducer(store, setRegressionRaidMerged(true))
+    expect(merged.isRegressionRaidMerged).toBe(true)
+    expect(reducer(merged, setRegressionRaidMerged(true))).toBe(merged)
+    expect(
+      reducer(merged, setRegressionRaidMerged(false)).isRegressionRaidMerged,
+    ).toBe(false)
+  })
+
+  it('places the merged raid where the first separate raid is in a saved order', () => {
+    for (const weekly of [
+      ['s2_raid', 'orb_store', 's1_raid', 's3_raid'],
+      ['s2_raid', 'orb_store', 's1_raid', 's3_raid', 'regression_raid'],
+    ]) {
+      const store = { ...emptyStore(), taskOrder: { daily: [], weekly } }
+      expect(
+        reducer(store, setRegressionRaidMerged(true)).taskOrder?.weekly,
+      ).toEqual([
+        'regression_raid',
+        's2_raid',
+        'orb_store',
+        's1_raid',
+        's3_raid',
+      ])
+    }
   })
 })
 

@@ -15,6 +15,7 @@ import { DAILY_TASKS, WEEKLY_TASKS } from '../data/projectTasksResolver'
 import type { Task } from '../data/taskSchema'
 import { summarizeCategoryProgress } from '../domain/progressSummary'
 import { isTaskComplete, readProgressValue } from '../domain/taskProgress'
+import { useHiddenTaskIds } from '../hooks/useHiddenTaskIds'
 import { moveTask, setProgress } from '../store/actions'
 import { useStore, type StoreContextValue } from '../store/context'
 import type { Character } from '../store/schema'
@@ -39,6 +40,7 @@ export function MatrixView({ onOpenTaskVisibility }: MatrixViewProps) {
   const { store, status, dispatch } = useStore()
   const isReadOnly = status === 'readonly'
   const characters = store.characters
+  const hiddenTaskIds = useHiddenTaskIds()
 
   if (characters.length === 0) {
     return (
@@ -55,7 +57,7 @@ export function MatrixView({ onOpenTaskVisibility }: MatrixViewProps) {
         section="daily"
         tasks={DAILY_TASKS}
         taskOrder={store.taskOrder?.daily}
-        hiddenTaskIds={store.hiddenTaskIds}
+        hiddenTaskIds={hiddenTaskIds}
         detailedCountTaskIds={store.detailedCountTaskIds}
         characters={characters}
         progress={store.progress}
@@ -70,7 +72,7 @@ export function MatrixView({ onOpenTaskVisibility }: MatrixViewProps) {
         section="weekly"
         tasks={WEEKLY_TASKS}
         taskOrder={store.taskOrder?.weekly}
-        hiddenTaskIds={store.hiddenTaskIds}
+        hiddenTaskIds={hiddenTaskIds}
         detailedCountTaskIds={store.detailedCountTaskIds}
         characters={characters}
         progress={store.progress}

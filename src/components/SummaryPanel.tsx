@@ -2,12 +2,14 @@ import { useMemo } from 'react'
 import { DAILY_TASKS, WEEKLY_TASKS } from '../data/projectTasksResolver'
 import type { Task } from '../data/taskSchema'
 import { summarizeCategoryProgress } from '../domain/progressSummary'
+import { useHiddenTaskIds } from '../hooks/useHiddenTaskIds'
 import { useStore } from '../store/context'
 import type { Character } from '../store/schema'
 import type { Store } from '../store/types'
 
 export function SummaryPanel() {
   const { store } = useStore()
+  const hiddenTaskIds = useHiddenTaskIds()
 
   return (
     <section aria-label="全体進捗サマリー" className="summary-panel">
@@ -17,14 +19,14 @@ export function SummaryPanel() {
         tasks={DAILY_TASKS}
         characters={store.characters}
         progress={store.progress}
-        hiddenTaskIds={store.hiddenTaskIds}
+        hiddenTaskIds={hiddenTaskIds}
       />
       <SummaryRow
         title="ウィークリー"
         tasks={WEEKLY_TASKS}
         characters={store.characters}
         progress={store.progress}
-        hiddenTaskIds={store.hiddenTaskIds}
+        hiddenTaskIds={hiddenTaskIds}
       />
     </section>
   )
