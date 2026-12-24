@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { DAILY_TASKS, WEEKLY_TASKS } from '../data/projectTasksResolver'
 import {
   ALL_TASKS_WEEKDAY,
+  customTask,
   emptyStore,
   storeWithCharacter,
 } from '../test/fixtures'
@@ -90,5 +91,28 @@ describe('SummaryPanel / per-character list', () => {
 
     expect(screen.getAllByText('Alice')).toHaveLength(2)
     expect(screen.getAllByText('Bob')).toHaveLength(2)
+  })
+})
+
+describe('SummaryPanel / custom tasks', () => {
+  it('counts custom tasks and adds a milestone row only when one exists', () => {
+    renderWithContext({
+      store: {
+        ...storeWithCharacter({
+          hiddenTaskIds: [...DAILY_TASK_IDS, ...WEEKLY_HIDDEN_TASK_IDS],
+          progress: { 'char-1': { 'custom:milestone': 1 } },
+        }),
+        customTasks: [customTask('daily'), customTask('milestone')],
+      },
+    })
+
+    for (const [title, percent] of [
+      ['デイリー', '0'],
+      ['マイルストーン', '100'],
+    ]) {
+      expect(
+        screen.getByRole('progressbar', { name: `${title}の全体進捗` }),
+      ).toHaveAttribute('aria-valuenow', percent)
+    }
   })
 })

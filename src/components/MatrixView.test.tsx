@@ -13,6 +13,7 @@ import { getTaskLabel, splitTaskLabel } from '../data/taskLabel'
 import { getUnavailableTaskIds } from '../domain/unavailableTasks'
 import {
   ALL_TASKS_WEEKDAY,
+  customTask,
   DEFAULT_CHARACTER,
   emptyStore,
   storeWithCharacter,
@@ -821,5 +822,39 @@ describe('MatrixView / readonly mode', () => {
       status: 'readonly',
     })
     expect(screen.getByRole('button', { name: '完了済み（1）' })).toBeEnabled()
+  })
+})
+
+describe('MatrixView / custom tasks', () => {
+  it('lists them below the project tasks and adds a milestone section only when one exists', () => {
+    renderWithContext({ store: storeWithCharacter() })
+    expect(
+      screen.queryByRole('heading', { name: 'マイルストーン' }),
+    ).not.toBeInTheDocument()
+    cleanup()
+
+    const { dispatch, onOpenTaskVisibility } = renderWithContext({
+      store: {
+        ...storeWithCharacter(),
+        customTasks: [customTask('daily'), customTask('milestone')],
+      },
+    })
+
+    const dailyRows = within(getSection('デイリー')).getAllByRole('row')
+    expect(dailyRows.at(-1)).toHaveTextContent('Custom daily')
+    const milestone = within(getSection('マイルストーン'))
+    fireEvent.click(
+      milestone.getByRole('button', {
+        name: `${CHARACTER_NAME} Custom milestone`,
+      }),
+    )
+    expect(dispatch).toHaveBeenCalledWith(
+      setProgress(CHARACTER_ID, 'custom:milestone', 1),
+    )
+    fireEvent.click(milestone.getByRole('button', { name: '表示タスク設定' }))
+    expect(onOpenTaskVisibility).toHaveBeenCalledWith(
+      'milestone',
+      expect.anything(),
+    )
   })
 })

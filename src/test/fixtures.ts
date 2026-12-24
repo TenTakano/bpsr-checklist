@@ -1,4 +1,4 @@
-import type { Character } from '../store/schema'
+import type { Character, CustomTask } from '../store/schema'
 import type { Store } from '../store/types'
 
 export const emptyStore = (): Store => ({
@@ -16,6 +16,18 @@ export const DEFAULT_CHARACTER: Character = {
   name: 'Alice',
   createdAt: '2026-01-01T00:00:00.000Z',
 }
+
+export const customTask = (
+  category: CustomTask['category'],
+  overrides: Partial<CustomTask> = {},
+): CustomTask => ({
+  id: `custom:${category}`,
+  label: `Custom ${category}`,
+  color: 'grey',
+  maxProgress: 1,
+  category,
+  ...overrides,
+})
 
 export const storeWithCharacter = (
   overrides: Partial<
