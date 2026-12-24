@@ -9,8 +9,9 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
+  box-sizing: border-box;
   width: 100%;
-  max-width: var(--content-max-width);
+  max-width: calc(var(--content-max-width) + 2 * var(--space-5));
   margin: 0 auto;
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--border);
@@ -71,6 +72,7 @@
 }
 
 .status-banner {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -85,8 +87,9 @@
 
 .app-layout {
   flex: 1;
+  box-sizing: border-box;
   width: 100%;
-  max-width: var(--content-max-width);
+  max-width: calc(var(--content-max-width) + 2 * var(--space-5));
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -359,12 +362,74 @@
   color: var(--danger-text);
 }
 
+.custom-task-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.custom-task-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.custom-task-fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.custom-task-fieldset legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+}
+
+.custom-task-category {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Keeps the hidden radio inside the scroll area so focusing it scrolls. */
+.custom-task-color {
+  position: relative;
+}
+
+.color-swatch {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+.color-swatch-input:checked + .color-swatch {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--text-h);
+}
+
+.color-swatch-input:focus-visible + .color-swatch {
+  outline: 2px solid var(--accent);
+  outline-offset: 5px;
+}
+
+.form-error {
+  color: var(--danger-text);
+  font-size: var(--font-size-sm);
+}
+
 .checkbox-input {
   accent-color: var(--accent);
   flex-shrink: 0;
 }
 
 .summary-panel {
+  box-sizing: border-box;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -523,6 +588,34 @@
 .matrix-section-action:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.matrix-add-task {
+  width: 100%;
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.matrix-add-task:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.matrix-add-task:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.matrix-add-task:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .matrix-scroll {

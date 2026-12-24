@@ -16,11 +16,22 @@ import { summarizeCategoryProgress } from '../domain/progressSummary'
 import { isTaskComplete, readProgressValue } from '../domain/taskProgress'
 import { useCategoryTasks } from '../hooks/useCategoryTasks'
 import { useHiddenTaskIds } from '../hooks/useHiddenTaskIds'
-import { moveTask, setProgress } from '../store/actions'
+import { addCustomTask, moveTask, setProgress } from '../store/actions'
 import { useStore, type StoreContextValue } from '../store/context'
-import type { Character } from '../store/schema'
+import {
+  DEFAULT_CUSTOM_TASK_COLOR,
+  MAX_CUSTOM_TASKS,
+  type Character,
+  type CustomTaskInput,
+} from '../store/schema'
 import type { Store } from '../store/types'
-import { NO_CHARACTERS_MESSAGE, NO_VISIBLE_TASKS_MESSAGE } from './messages'
+import { CustomTaskForm } from './CustomTaskForm'
+import {
+  CATEGORY_TITLES,
+  NO_CHARACTERS_MESSAGE,
+  NO_VISIBLE_TASKS_MESSAGE,
+} from './messages'
+import { Modal } from './Modal'
 
 type Dispatch = StoreContextValue['dispatch']
 type DragOverDirection = 'above' | 'below' | null
@@ -42,6 +53,23 @@ export function MatrixView({ onOpenTaskVisibility }: MatrixViewProps) {
   const characters = store.characters
   const hiddenTaskIds = useHiddenTaskIds()
   const categoryTasks = useCategoryTasks()
+  const [addDialog, setAddDialog] = useState<{
+    category: TaskCategory
+    trigger: HTMLElement
+  } | null>(null)
+  const canAddTask =
+    !isReadOnly && (store.customTasks?.length ?? 0) < MAX_CUSTOM_TASKS
+
+  const openAddDialog = (category: TaskCategory, trigger: HTMLElement) =>
+    setAddDialog({ category, trigger })
+  const closeAddDialog = () => {
+    addDialog?.trigger.focus()
+    setAddDialog(null)
+  }
+  const handleAddTask = (values: CustomTaskInput) => {
+    dispatch(addCustomTask(values))
+    closeAddDialog()
+  }
 
   if (characters.length === 0) {
     return (
@@ -53,52 +81,39 @@ export function MatrixView({ onOpenTaskVisibility }: MatrixViewProps) {
 
   return (
     <section aria-label="進捗マトリクス" className="matrix-view">
-      <MatrixSection
-        title="デイリー"
-        section="daily"
-        tasks={categoryTasks.daily}
-        taskOrder={store.taskOrder?.daily}
-        hiddenTaskIds={hiddenTaskIds}
-        detailedCountTaskIds={store.detailedCountTaskIds}
-        characters={characters}
-        progress={store.progress}
-        isReadOnly={isReadOnly}
-        dispatch={dispatch}
-        onOpenTaskVisibility={(trigger) =>
-          onOpenTaskVisibility('daily', trigger)
-        }
-      />
-      <MatrixSection
-        title="ウィークリー"
-        section="weekly"
-        tasks={categoryTasks.weekly}
-        taskOrder={store.taskOrder?.weekly}
-        hiddenTaskIds={hiddenTaskIds}
-        detailedCountTaskIds={store.detailedCountTaskIds}
-        characters={characters}
-        progress={store.progress}
-        isReadOnly={isReadOnly}
-        dispatch={dispatch}
-        onOpenTaskVisibility={(trigger) =>
-          onOpenTaskVisibility('weekly', trigger)
-        }
-      />
-      {categoryTasks.milestone.length > 0 && (
+      {(['daily', 'weekly', 'milestone'] as const).map((category) => (
         <MatrixSection
-          title="マイルストーン"
-          section="milestone"
-          tasks={categoryTasks.milestone}
-          taskOrder={store.taskOrder?.milestone}
+          key={category}
+          title={CATEGORY_TITLES[category]}
+          section={category}
+          tasks={categoryTasks[category]}
+          taskOrder={store.taskOrder?.[category]}
           hiddenTaskIds={hiddenTaskIds}
           detailedCountTaskIds={store.detailedCountTaskIds}
           characters={characters}
           progress={store.progress}
           isReadOnly={isReadOnly}
+          canAddTask={canAddTask}
           dispatch={dispatch}
+          onAddTask={(trigger) => openAddDialog(category, trigger)}
           onOpenTaskVisibility={(trigger) =>
-            onOpenTaskVisibility('milestone', trigger)
+            onOpenTaskVisibility(category, trigger)
           }
         />
+      ))}
+      {addDialog !== null && (
+        <Modal title="タスクを追加" onClose={closeAddDialog}>
+          <CustomTaskForm
+            initialValues={{
+              label: '',
+              category: addDialog.category,
+              maxProgress: 1,
+              color: DEFAULT_CUSTOM_TASK_COLOR,
+            }}
+            submitLabel="追加"
+            onSubmit={handleAddTask}
+          />
+        </Modal>
       )}
     </section>
   )
@@ -114,7 +129,9 @@ interface MatrixSectionProps {
   characters: Character[]
   progress: Store['progress']
   isReadOnly: boolean
+  canAddTask: boolean
   dispatch: Dispatch
+  onAddTask: (trigger: HTMLElement) => void
   onOpenTaskVisibility: (trigger: HTMLElement) => void
 }
 
@@ -128,7 +145,9 @@ function MatrixSection({
   characters,
   progress,
   isReadOnly,
+  canAddTask,
   dispatch,
+  onAddTask,
   onOpenTaskVisibility,
 }: MatrixSectionProps) {
   const orderedTasks = useMemo(
@@ -365,28 +384,8 @@ function MatrixSection({
     )
   }
 
-  if (!hasVisibleTask) {
-    return (
-      <div className="matrix-section">
-        <MatrixSectionHeader
-          title={title}
-          completed={summary.completed}
-          total={summary.total}
-          onOpenTaskVisibility={onOpenTaskVisibility}
-        />
-        <p className="matrix-empty">{NO_VISIBLE_TASKS_MESSAGE}</p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="matrix-section">
-      <MatrixSectionHeader
-        title={title}
-        completed={summary.completed}
-        total={summary.total}
-        onOpenTaskVisibility={onOpenTaskVisibility}
-      />
+  const renderTable = () => (
+    <>
       <p className="visually-hidden" role="status" aria-live="polite">
         {reorderAnnouncement}
       </p>
@@ -449,6 +448,33 @@ function MatrixSection({
           )}
         </table>
       </div>
+    </>
+  )
+
+  return (
+    <div className="matrix-section">
+      <MatrixSectionHeader
+        title={title}
+        completed={summary.completed}
+        total={summary.total}
+        // The settings modal has no heading to focus for an empty category.
+        onOpenTaskVisibility={
+          tasks.length > 0 ? onOpenTaskVisibility : undefined
+        }
+      />
+      {hasVisibleTask
+        ? renderTable()
+        : tasks.length > 0 && (
+            <p className="matrix-empty">{NO_VISIBLE_TASKS_MESSAGE}</p>
+          )}
+      <button
+        type="button"
+        className="matrix-add-task"
+        disabled={!canAddTask}
+        onClick={(event) => onAddTask(event.currentTarget)}
+      >
+        ＋ タスクを追加
+      </button>
     </div>
   )
 }
@@ -457,7 +483,7 @@ interface MatrixSectionHeaderProps {
   title: string
   completed: number
   total: number
-  onOpenTaskVisibility: (trigger: HTMLElement) => void
+  onOpenTaskVisibility?: (trigger: HTMLElement) => void
 }
 
 function MatrixSectionHeader({
@@ -473,13 +499,15 @@ function MatrixSectionHeader({
         {completed} / {total} 完了
       </span>
       <span className="matrix-section-spacer" />
-      <button
-        type="button"
-        className="matrix-section-action"
-        onClick={(event) => onOpenTaskVisibility(event.currentTarget)}
-      >
-        表示タスク設定
-      </button>
+      {onOpenTaskVisibility !== undefined && (
+        <button
+          type="button"
+          className="matrix-section-action"
+          onClick={(event) => onOpenTaskVisibility(event.currentTarget)}
+        >
+          表示タスク設定
+        </button>
+      )}
     </div>
   )
 }

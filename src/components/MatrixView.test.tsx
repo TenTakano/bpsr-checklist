@@ -21,7 +21,7 @@ import {
 import { moveTask, setProgress } from '../store/actions'
 import { StoreContext, type StoreContextValue } from '../store/context'
 import { reducer } from '../store/reducer'
-import type { Character } from '../store/schema'
+import { MAX_CUSTOM_TASKS, type Character } from '../store/schema'
 import type { Store } from '../store/types'
 import { NO_CHARACTERS_MESSAGE, NO_VISIBLE_TASKS_MESSAGE } from './messages'
 import { MatrixView } from './MatrixView'
@@ -826,13 +826,7 @@ describe('MatrixView / readonly mode', () => {
 })
 
 describe('MatrixView / custom tasks', () => {
-  it('lists them below the project tasks and adds a milestone section only when one exists', () => {
-    renderWithContext({ store: storeWithCharacter() })
-    expect(
-      screen.queryByRole('heading', { name: 'マイルストーン' }),
-    ).not.toBeInTheDocument()
-    cleanup()
-
+  it('lists them below the project tasks and in the milestone section', () => {
     const { dispatch, onOpenTaskVisibility } = renderWithContext({
       store: {
         ...storeWithCharacter(),
@@ -856,5 +850,64 @@ describe('MatrixView / custom tasks', () => {
       'milestone',
       expect.anything(),
     )
+  })
+})
+
+describe('MatrixView / add task dialog', () => {
+  it('validates the input, adds the task and returns focus to the trigger', async () => {
+    const user = userEvent.setup()
+    render(<StatefulMatrixView initialStore={storeWithCharacter()} />)
+    const milestone = within(getSection('マイルストーン'))
+    expect(
+      milestone.queryByRole('button', { name: '表示タスク設定' }),
+    ).not.toBeInTheDocument()
+    const trigger = milestone.getByRole('button', { name: '＋ タスクを追加' })
+
+    await user.click(trigger)
+    const dialog = within(screen.getByRole('dialog', { name: 'タスクを追加' }))
+    const nameInput = dialog.getByLabelText('名前')
+    expect(nameInput).toHaveFocus()
+    expect(dialog.getByLabelText('マイルストーン')).toBeChecked()
+    expect(dialog.getByLabelText('灰')).toBeChecked()
+
+    await user.clear(dialog.getByLabelText('回数'))
+    await user.type(nameInput, '  {Enter}')
+    expect(dialog.getAllByRole('alert')).toHaveLength(2)
+
+    await user.type(dialog.getByLabelText('回数'), '2')
+    await user.type(nameInput, 'Fishing{Enter}')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+    expect(
+      milestone.getByRole('button', { name: `${CHARACTER_NAME} Fishing` }),
+    ).toBeInTheDocument()
+
+    await user.click(trigger)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  it.each([
+    { note: 'readonly', overrides: { status: 'readonly' as const } },
+    {
+      note: 'at the task limit',
+      overrides: {
+        store: {
+          ...storeWithCharacter(),
+          customTasks: Array.from({ length: MAX_CUSTOM_TASKS }, (_, index) =>
+            customTask('milestone', { id: `custom:${index}` }),
+          ),
+        },
+      },
+    },
+  ])('disables the add buttons when $note', ({ overrides }) => {
+    renderWithContext({ store: storeWithCharacter(), ...overrides })
+    for (const button of screen.getAllByRole('button', {
+      name: '＋ タスクを追加',
+    })) {
+      expect(button).toBeDisabled()
+    }
   })
 })
