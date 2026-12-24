@@ -11,6 +11,7 @@ import {
   backupResetSnapshot,
   createInitialStore,
   diffRemovedProgress,
+  diffResetProgress,
   loadStore,
   saveStore,
 } from './persistence'
@@ -577,6 +578,58 @@ describe('loadStore / isRegressionRaidMerged', () => {
   )
 })
 
+describe('loadStore / customTasks', () => {
+  it('keeps only valid, unique entries through load and save', () => {
+    const valid = {
+      id: 'custom:00000000-0000-4000-8000-000000000001',
+      label: 'Fishing',
+      color: 'blue',
+      maxProgress: 1,
+      category: 'milestone',
+    }
+    const recolored = {
+      ...valid,
+      id: 'custom:00000000-0000-4000-8000-000000000002',
+      color: 'rainbow',
+    }
+    const daily = {
+      ...valid,
+      id: 'custom:00000000-0000-4000-8000-000000000003',
+      category: 'daily',
+    }
+    const dailyPeriodStart = '2026-02-03T20:00:00.000Z'
+    const stored = {
+      ...storeWithCharacter({ progress: { 'char-1': { [daily.id]: 1 } } }),
+      resetState: {
+        dailyPeriodStart,
+        weeklyPeriodStart: '2026-02-01T20:00:00.000Z',
+      },
+      taskOrder: { daily: [], weekly: [], milestone: [valid.id] },
+      customTasks: [
+        valid,
+        { ...valid, label: 'duplicate' },
+        { ...valid, id: 'guild_hunt' },
+        { ...recolored, category: 'monthly' },
+        null,
+        recolored,
+        daily,
+      ],
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
+
+    const result = loadStore()
+
+    expect(result).toMatchObject({
+      status: 'ok',
+      store: {
+        taskOrder: stored.taskOrder,
+        customTasks: [valid, { ...recolored, color: 'grey' }, daily],
+        checkedAt: { 'char-1': { [daily.id]: dailyPeriodStart } },
+      },
+    })
+  })
+})
+
 describe('loadStore / resetState migration', () => {
   const DAILY_ID = DAILY_TASKS[0].id
   const WEEKLY_ID = WEEKLY_TASKS[0].id
@@ -815,5 +868,34 @@ describe('diffRemovedProgress', () => {
     expect(diffRemovedProgress(previous, next)).toEqual({
       'char-1': { daily_a: 2 },
     })
+  })
+})
+
+describe('diffResetProgress', () => {
+  it('does not treat the entries of a removed custom task as reset', () => {
+    const customTask = {
+      id: 'custom:00000000-0000-4000-8000-000000000001',
+      label: 'Fishing',
+      color: 'blue',
+      maxProgress: 1,
+      category: 'daily' as const,
+    }
+    const previous = {
+      ...storeWithCharacter({
+        progress: { 'char-1': { [customTask.id]: 1, daily_a: 1 } },
+      }),
+      customTasks: [customTask],
+    }
+    const removed = storeWithCharacter({ progress: { 'char-1': {} } })
+
+    expect(diffResetProgress(previous, removed)).toEqual({
+      'char-1': { daily_a: 1 },
+    })
+    expect(
+      diffResetProgress(previous, {
+        ...removed,
+        progress: { 'char-1': { daily_a: 1 } },
+      }),
+    ).toEqual({})
   })
 })

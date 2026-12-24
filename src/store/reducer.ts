@@ -3,7 +3,14 @@ import { getTaskResetCycle } from '../data/taskLookup'
 import { moveIdInOrder, resolveTaskOrderIds } from '../data/taskOrder'
 import { moveMergedRaidToFirstSeparateRaid } from '../domain/unavailableTasks'
 import type { Action } from './actions'
-import { MAX_CHARACTER_NAME_LENGTH, type Character } from './schema'
+import {
+  CUSTOM_TASK_ID_PREFIX,
+  CustomTaskInputSchema,
+  MAX_CHARACTER_NAME_LENGTH,
+  MAX_CUSTOM_TASKS,
+  type Character,
+  type CustomTask,
+} from './schema'
 import type { Store } from './types'
 
 const normalizeName = (name: string): string | null => {
@@ -47,7 +54,7 @@ export const applyResets = (store: Store, now: Date): Store => {
     let timestampsChanged = false
 
     for (const taskId of Object.keys(taskProgress)) {
-      const resetCycle = getTaskResetCycle(taskId)
+      const resetCycle = getTaskResetCycle(taskId, store.customTasks)
       if (resetCycle === null) {
         continue
       }
@@ -81,6 +88,80 @@ export const applyResets = (store: Store, now: Date): Store => {
     return store
   }
   return { ...store, progress: nextProgress, checkedAt: nextCheckedAt }
+}
+
+const mapTaskEntries = <Value>(
+  entries: Record<string, Record<string, Value>>,
+  taskId: string,
+  transform: (value: Value) => Value | undefined,
+): Record<string, Record<string, Value>> =>
+  Object.fromEntries(
+    Object.entries(entries).map(([characterId, tasks]) => {
+      if (!Object.hasOwn(tasks, taskId)) {
+        return [characterId, tasks]
+      }
+      const next = { ...tasks }
+      const value = transform(tasks[taskId])
+      if (value === undefined) {
+        delete next[taskId]
+      } else {
+        next[taskId] = value
+      }
+      return [characterId, next]
+    }),
+  )
+
+const removeFromTaskOrder = (
+  taskOrder: Store['taskOrder'],
+  category: CustomTask['category'],
+  taskId: string,
+): Store['taskOrder'] => {
+  const order = taskOrder?.[category]
+  if (taskOrder === undefined || order === undefined) {
+    return taskOrder
+  }
+  return { ...taskOrder, [category]: order.filter((id) => id !== taskId) }
+}
+
+const updateCustomTaskInStore = (
+  store: Store,
+  current: CustomTask,
+  updated: CustomTask,
+  now: Date,
+): Store => {
+  const { id } = current
+  const progress = mapTaskEntries(store.progress, id, (value) =>
+    Math.min(value, updated.maxProgress),
+  )
+  // Restart the clock so that an old check does not expire at once under a
+  // shorter reset cycle.
+  const checkedAt =
+    current.category !== updated.category
+      ? Object.entries(progress)
+          .filter(([, tasks]) => Object.hasOwn(tasks, id))
+          .reduce<NonNullable<Store['checkedAt']>>(
+            (stamped, [characterId]) => ({
+              ...stamped,
+              [characterId]: {
+                ...stamped[characterId],
+                [id]: now.toISOString(),
+              },
+            }),
+            store.checkedAt ?? {},
+          )
+      : store.checkedAt
+  return {
+    ...store,
+    customTasks: store.customTasks?.map((task) =>
+      task.id === id ? updated : task,
+    ),
+    progress,
+    checkedAt,
+    taskOrder:
+      current.category === updated.category
+        ? store.taskOrder
+        : removeFromTaskOrder(store.taskOrder, current.category, id),
+  }
 }
 
 export const reducer = (store: Store, action: Action): Store => {
@@ -198,6 +279,7 @@ export const reducer = (store: Store, action: Action): Store => {
       const currentOrder = resolveTaskOrderIds(
         action.section,
         store.taskOrder?.[action.section],
+        store.customTasks,
       )
       const nextOrder = moveIdInOrder(
         currentOrder,
@@ -207,17 +289,22 @@ export const reducer = (store: Store, action: Action): Store => {
       if (nextOrder === currentOrder) {
         return store
       }
-      const dailyOrder =
-        action.section === 'daily'
-          ? nextOrder
-          : resolveTaskOrderIds('daily', store.taskOrder?.daily)
-      const weeklyOrder =
-        action.section === 'weekly'
-          ? nextOrder
-          : resolveTaskOrderIds('weekly', store.taskOrder?.weekly)
       return {
         ...store,
-        taskOrder: { daily: dailyOrder, weekly: weeklyOrder },
+        taskOrder: {
+          ...store.taskOrder,
+          daily: resolveTaskOrderIds(
+            'daily',
+            store.taskOrder?.daily,
+            store.customTasks,
+          ),
+          weekly: resolveTaskOrderIds(
+            'weekly',
+            store.taskOrder?.weekly,
+            store.customTasks,
+          ),
+          [action.section]: nextOrder,
+        },
       }
     }
 
@@ -257,6 +344,62 @@ export const reducer = (store: Store, action: Action): Store => {
             }
           : store.taskOrder
       return { ...store, isRegressionRaidMerged: action.merged, taskOrder }
+    }
+
+    case 'addCustomTask': {
+      const input = CustomTaskInputSchema.safeParse(action.task)
+      const customTasks = store.customTasks ?? []
+      if (!input.success || customTasks.length >= MAX_CUSTOM_TASKS) {
+        return store
+      }
+      const customTask: CustomTask = {
+        id: `${CUSTOM_TASK_ID_PREFIX}${crypto.randomUUID()}`,
+        ...input.data,
+      }
+      return {
+        ...store,
+        customTasks: [...customTasks, customTask],
+      }
+    }
+
+    case 'updateCustomTask': {
+      const input = CustomTaskInputSchema.safeParse(action.task)
+      const current = store.customTasks?.find((task) => task.id === action.id)
+      if (!input.success || current === undefined) {
+        return store
+      }
+      const now = new Date()
+      return updateCustomTaskInStore(
+        applyResets(store, now),
+        current,
+        { id: current.id, ...input.data },
+        now,
+      )
+    }
+
+    case 'removeCustomTask': {
+      const current = store.customTasks?.find((task) => task.id === action.id)
+      if (current === undefined) {
+        return store
+      }
+      const withoutId = (ids: string[] | undefined) =>
+        ids?.filter((id) => id !== action.id)
+      return {
+        ...store,
+        customTasks: store.customTasks?.filter((task) => task.id !== action.id),
+        progress: mapTaskEntries(store.progress, action.id, () => undefined),
+        checkedAt:
+          store.checkedAt === undefined
+            ? undefined
+            : mapTaskEntries(store.checkedAt, action.id, () => undefined),
+        taskOrder: removeFromTaskOrder(
+          store.taskOrder,
+          current.category,
+          action.id,
+        ),
+        hiddenTaskIds: withoutId(store.hiddenTaskIds),
+        detailedCountTaskIds: withoutId(store.detailedCountTaskIds),
+      }
     }
   }
 }

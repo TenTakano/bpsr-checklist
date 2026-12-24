@@ -3,16 +3,16 @@ import {
   createProjectTaskDefinitionsSchema,
   type ProjectTaskDefinition,
 } from './projectTaskSchema'
-import type { TaskCategory } from './taskLookup'
+import type { ProjectTaskCategory } from './taskLookup'
 
-const CATEGORY_BY_UPSTREAM_ID: Record<string, TaskCategory> = {
+const CATEGORY_BY_UPSTREAM_ID: Record<string, ProjectTaskCategory> = {
   daily_a: 'daily',
   daily_b: 'daily',
   weekly_a: 'weekly',
   weekly_b: 'weekly',
 }
 
-const resolveCategory = (upstreamId: string): TaskCategory | null =>
+const resolveCategory = (upstreamId: string): ProjectTaskCategory | null =>
   CATEGORY_BY_UPSTREAM_ID[upstreamId] ?? null
 
 const parse = (definitions: ProjectTaskDefinition[]) =>

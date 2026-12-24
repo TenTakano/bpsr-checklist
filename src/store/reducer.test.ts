@@ -3,17 +3,21 @@ import { DAILY_TASKS, WEEKLY_TASKS } from '../data/projectTasksResolver'
 import { emptyStore, storeWithCharacter } from '../test/fixtures'
 import {
   addCharacter,
+  addCustomTask,
   duplicateCharacter,
   evaluateReset,
   moveTask,
   removeCharacter,
+  removeCustomTask,
   renameCharacter,
   setProgress,
   setRegressionRaidMerged,
   setTaskDetailedCount,
   setTaskHidden,
+  updateCustomTask,
 } from './actions'
 import { applyResets, reducer } from './reducer'
+import { MAX_CUSTOM_TASKS, type CustomTaskInput } from './schema'
 
 const DAILY_TASK_ID = DAILY_TASKS[0].id
 const WEEKLY_TASK_ID = WEEKLY_TASKS[0].id
@@ -431,5 +435,124 @@ describe('reducer / checkedAt bookkeeping', () => {
 
     const removed = reducer(duplicated, removeCharacter('char-1'))
     expect(Object.keys(removed.checkedAt ?? {})).toEqual([copyId])
+  })
+})
+
+describe('reducer / custom tasks', () => {
+  const NOW = new Date('2026-02-04T10:00:00.000Z')
+  const LONG_AGO = '2000-01-01T00:00:00.000Z'
+  const input: CustomTaskInput = {
+    label: '  Fishing ',
+    color: 'blue',
+    maxProgress: 3,
+    category: 'milestone',
+  }
+
+  it('stops adding at the limit', () => {
+    let store = emptyStore()
+    for (let count = 0; count < MAX_CUSTOM_TASKS; count += 1) {
+      store = reducer(store, addCustomTask(input))
+    }
+    expect(store.customTasks).toHaveLength(MAX_CUSTOM_TASKS)
+    expect(reducer(store, addCustomTask(input))).toBe(store)
+  })
+
+  it('keeps a check when a weekly task becomes daily', () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date('2026-02-02T03:00:00.000Z'))
+      const added = reducer(
+        storeWithCharacter(),
+        addCustomTask({ ...input, category: 'weekly' }),
+      )
+      const id = added.customTasks![0].id
+      const checked = reducer(added, setProgress('char-1', id, 1))
+
+      const twoDaysLater = new Date('2026-02-04T03:00:00.000Z')
+      vi.setSystemTime(twoDaysLater)
+      const daily = reducer(
+        checked,
+        updateCustomTask(id, { ...input, category: 'daily' }),
+      )
+      expect(applyResets(daily, twoDaysLater).progress['char-1'][id]).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('adds a validated task and ignores invalid input or unknown ids', () => {
+    const added = reducer(emptyStore(), addCustomTask(input))
+    const [task] = added.customTasks ?? []
+    expect(task).toEqual({
+      ...input,
+      id: expect.stringMatching(/^custom:[0-9a-f-]{36}$/),
+      label: 'Fishing',
+    })
+    expect(
+      reducer(added, addCustomTask({ ...input, color: 'rainbow' }))
+        .customTasks?.[1].color,
+    ).toBe('grey')
+
+    const invalidInputs: Partial<CustomTaskInput>[] = [
+      { label: '   ' },
+      { label: 'a'.repeat(51) },
+      { maxProgress: 0 },
+      { maxProgress: 1.5 },
+      { maxProgress: 1001 },
+    ]
+    for (const invalid of invalidInputs) {
+      const rejected = { ...input, ...invalid }
+      expect(reducer(added, addCustomTask(rejected))).toBe(added)
+      expect(reducer(added, updateCustomTask(task.id, rejected))).toBe(added)
+    }
+    expect(reducer(added, updateCustomTask('custom:missing', input))).toBe(
+      added,
+    )
+    expect(reducer(added, removeCustomTask('custom:missing'))).toBe(added)
+  })
+
+  it('keeps progress across resets, updates and ordering, then removes every trace', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+    const added = reducer(
+      reducer(storeWithCharacter(), addCustomTask(input)),
+      addCustomTask(input),
+    )
+    const [id, otherId] = (added.customTasks ?? []).map((task) => task.id)
+    const store = {
+      ...added,
+      progress: { 'char-1': { [id]: 3 } },
+      checkedAt: { 'char-1': { [id]: LONG_AGO } },
+    }
+    expect(applyResets(store, NOW)).toBe(store)
+
+    const moved = reducer(store, moveTask('milestone', otherId, 0))
+    expect(moved.taskOrder?.milestone).toEqual([otherId, id])
+
+    const daily = reducer(
+      moved,
+      updateCustomTask(id, { ...input, maxProgress: 2, category: 'daily' }),
+    )
+    expect(daily.progress['char-1']).toEqual({ [id]: 2 })
+    expect(daily.checkedAt?.['char-1']).toEqual({ [id]: NOW.toISOString() })
+    expect(daily.taskOrder?.milestone).toEqual([otherId])
+
+    const reordered = reducer(daily, moveTask('daily', id, 0))
+    expect(reordered.taskOrder?.daily[0]).toBe(id)
+    expect(reordered.taskOrder?.milestone).toEqual([otherId])
+    const tomorrow = new Date('2026-02-05T10:00:00.000Z')
+    expect(applyResets(reordered, tomorrow).progress['char-1']).toEqual({})
+
+    const removed = reducer(
+      { ...reordered, hiddenTaskIds: [id], detailedCountTaskIds: [id] },
+      removeCustomTask(id),
+    )
+    expect(removed.customTasks?.map((task) => task.id)).toEqual([otherId])
+    expect(removed.progress['char-1']).toEqual({})
+    expect(removed.checkedAt?.['char-1']).toEqual({})
+    expect(removed.taskOrder?.daily).not.toContain(id)
+    expect(removed.hiddenTaskIds).toEqual([])
+    expect(removed.detailedCountTaskIds).toEqual([])
+    vi.useRealTimers()
   })
 })

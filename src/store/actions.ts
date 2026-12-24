@@ -1,4 +1,5 @@
 import type { TaskCategory } from '../data/taskLookup'
+import type { CustomTaskInput } from './schema'
 
 export type Action =
   | { type: 'addCharacter'; name: string }
@@ -16,6 +17,9 @@ export type Action =
   | { type: 'setTaskHidden'; taskId: string; hidden: boolean }
   | { type: 'setTaskDetailedCount'; taskId: string; detailed: boolean }
   | { type: 'setRegressionRaidMerged'; merged: boolean }
+  | { type: 'addCustomTask'; task: CustomTaskInput }
+  | { type: 'updateCustomTask'; id: string; task: CustomTaskInput }
+  | { type: 'removeCustomTask'; id: string }
 
 export const addCharacter = (name: string): Action => ({
   type: 'addCharacter',
@@ -83,4 +87,23 @@ export const setTaskDetailedCount = (
 export const setRegressionRaidMerged = (merged: boolean): Action => ({
   type: 'setRegressionRaidMerged',
   merged,
+})
+
+export const addCustomTask = (task: CustomTaskInput): Action => ({
+  type: 'addCustomTask',
+  task,
+})
+
+export const updateCustomTask = (
+  id: string,
+  task: CustomTaskInput,
+): Action => ({
+  type: 'updateCustomTask',
+  id,
+  task,
+})
+
+export const removeCustomTask = (id: string): Action => ({
+  type: 'removeCustomTask',
+  id,
 })

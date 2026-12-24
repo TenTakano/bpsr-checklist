@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CHARACTER, storeWithCharacter } from '../test/fixtures'
+import { MAX_CUSTOM_TASKS } from './schema'
 import { IMPORT_BACKUP_STORAGE_KEY, STORAGE_KEY } from './persistence'
 import { THEME_STORAGE_KEY } from './theme'
 import {
@@ -273,6 +274,24 @@ describe('parseBackupFile / import size limits', () => {
       status: 'error',
       message: TOO_MANY_ELEMENTS_MESSAGE,
     })
+  })
+
+  it('rejects more custom tasks than MAX_CUSTOM_TASKS', () => {
+    const store = {
+      ...storeWithCharacter(),
+      customTasks: Array.from({ length: MAX_CUSTOM_TASKS + 1 }, () => ({
+        id: `custom:${crypto.randomUUID()}`,
+        label: 'task',
+        color: 'grey',
+        maxProgress: 1,
+        category: 'daily' as const,
+      })),
+    }
+    expect(
+      parseBackupFile(
+        serializeBackupEnvelope(buildBackupEnvelope(store, null, new Date())),
+      ),
+    ).toEqual({ status: 'error', message: TOO_MANY_ELEMENTS_MESSAGE })
   })
 
   it('rejects hiddenTaskIds exceeding MAX_IMPORT_HIDDEN_TASK_IDS', () => {

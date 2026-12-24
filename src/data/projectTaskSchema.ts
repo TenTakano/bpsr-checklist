@@ -4,7 +4,7 @@ import {
   findDuplicateIds,
   TaskIdSchema,
 } from './taskSchema'
-import type { TaskCategory } from './taskLookup'
+import type { ProjectTaskCategory } from './taskLookup'
 
 export const ProjectTaskDefinitionSchema = z.strictObject({
   id: TaskIdSchema,
@@ -22,7 +22,7 @@ export type ProjectTaskDefinition = z.infer<typeof ProjectTaskDefinitionSchema>
 
 export type UpstreamCategoryResolver = (
   upstreamId: string,
-) => TaskCategory | null
+) => ProjectTaskCategory | null
 
 export function createProjectTaskDefinitionsSchema(
   resolveUpstreamCategory: UpstreamCategoryResolver,
@@ -45,7 +45,9 @@ export function createProjectTaskDefinitionsSchema(
         const categories = new Set(
           definition.upstreamIds
             .map(resolveUpstreamCategory)
-            .filter((category): category is TaskCategory => category !== null),
+            .filter(
+              (category): category is ProjectTaskCategory => category !== null,
+            ),
         )
         if (categories.size > 1) {
           ctx.addIssue({
@@ -60,7 +62,9 @@ export function createProjectTaskDefinitionsSchema(
 
         const resolvedCategories = definition.upstreamIds
           .map(resolveUpstreamCategory)
-          .filter((category): category is TaskCategory => category !== null)
+          .filter(
+            (category): category is ProjectTaskCategory => category !== null,
+          )
         // A weekly task playable only on certain weekdays is listed as daily.
         const canOverrideWeeklyToDaily =
           definition.availableWeekdays !== undefined &&

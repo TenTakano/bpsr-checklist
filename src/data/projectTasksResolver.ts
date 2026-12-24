@@ -3,7 +3,7 @@ import {
   createProjectTaskDefinitionsSchema,
   type ProjectTaskDefinition,
 } from './projectTaskSchema'
-import type { TaskCategory } from './taskLookup'
+import type { ProjectTaskCategory } from './taskLookup'
 import { PROJECT_TASKS } from './projectTasks'
 
 export interface ResolvedProjectTasks {
@@ -13,7 +13,7 @@ export interface ResolvedProjectTasks {
 
 function validateUpstreamIdsExist(
   definitions: ProjectTaskDefinition[],
-  upstreamCategoryById: Map<string, TaskCategory>,
+  upstreamCategoryById: Map<string, ProjectTaskCategory>,
 ): void {
   for (const definition of definitions) {
     for (const upstreamId of definition.upstreamIds) {
@@ -28,8 +28,8 @@ function validateUpstreamIdsExist(
 
 function buildUpstreamCategoryById(
   upstreamDocument: UpstreamTasksDocument,
-): Map<string, TaskCategory> {
-  const upstreamCategoryById = new Map<string, TaskCategory>()
+): Map<string, ProjectTaskCategory> {
+  const upstreamCategoryById = new Map<string, ProjectTaskCategory>()
   for (const task of upstreamDocument.daily) {
     upstreamCategoryById.set(task.id, 'daily')
   }
@@ -58,7 +58,7 @@ export function resolveProjectTasks(
 ): ResolvedProjectTasks {
   const daily: Task[] = []
   const weekly: Task[] = []
-  const pushByCategory = (category: TaskCategory, task: Task): void => {
+  const pushByCategory = (category: ProjectTaskCategory, task: Task): void => {
     if (category === 'daily') {
       daily.push(task)
     } else {
