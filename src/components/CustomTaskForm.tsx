@@ -25,12 +25,14 @@ interface CustomTaskFormProps {
   initialValues: CustomTaskInput
   submitLabel: string
   onSubmit: (values: CustomTaskInput) => void
+  onCancel?: () => void
 }
 
 export function CustomTaskForm({
   initialValues,
   submitLabel,
   onSubmit,
+  onCancel,
 }: CustomTaskFormProps) {
   const [label, setLabel] = useState(initialValues.label)
   const [category, setCategory] = useState(initialValues.category)
@@ -146,9 +148,16 @@ export function CustomTaskForm({
           </label>
         ))}
       </fieldset>
-      <button type="submit" className="btn">
-        {submitLabel}
-      </button>
+      <div className="custom-task-form-actions">
+        <button type="submit" className="btn">
+          {submitLabel}
+        </button>
+        {onCancel !== undefined && (
+          <button type="button" className="btn" onClick={onCancel}>
+            キャンセル
+          </button>
+        )}
+      </div>
     </form>
   )
 }

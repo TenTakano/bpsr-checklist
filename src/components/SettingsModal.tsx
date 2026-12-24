@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { TaskCategory } from '../data/taskLookup'
 import { CharacterManager } from './CharacterManager'
+import { CustomTaskManager } from './CustomTaskManager'
 import { ExportImportPanel } from './ExportImportPanel'
 import { Modal } from './Modal'
 import { TaskVisibility } from './TaskVisibility'
@@ -35,6 +36,7 @@ export function SettingsModal({
   return (
     <Modal title="設定" onClose={onClose} dialogRef={dialogRef}>
       <CharacterManager />
+      <CustomTaskManager />
       <TaskVisibility />
       <ExportImportPanel />
     </Modal>

@@ -10,6 +10,7 @@ import {
   setTaskHidden,
 } from '../store/actions'
 import { useStore, type StoreContextValue } from '../store/context'
+import { CATEGORY_TITLES } from './messages'
 
 type Dispatch = StoreContextValue['dispatch']
 
@@ -27,7 +28,7 @@ export function TaskVisibility() {
     <section aria-label="タスク表示" className="task-visibility">
       <h3 className="modal-section-title">タスク表示</h3>
       <TaskVisibilitySection
-        title="デイリー"
+        title={CATEGORY_TITLES.daily}
         category="daily"
         tasks={listedTasks(categoryTasks.daily)}
         hiddenTaskIds={hiddenTaskIds}
@@ -36,7 +37,7 @@ export function TaskVisibility() {
         dispatch={dispatch}
       />
       <TaskVisibilitySection
-        title="ウィークリー"
+        title={CATEGORY_TITLES.weekly}
         category="weekly"
         tasks={listedTasks(categoryTasks.weekly)}
         hiddenTaskIds={hiddenTaskIds}
@@ -65,7 +66,7 @@ export function TaskVisibility() {
       </TaskVisibilitySection>
       {categoryTasks.milestone.length > 0 && (
         <TaskVisibilitySection
-          title="マイルストーン"
+          title={CATEGORY_TITLES.milestone}
           category="milestone"
           tasks={categoryTasks.milestone}
           hiddenTaskIds={hiddenTaskIds}

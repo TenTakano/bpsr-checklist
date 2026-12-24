@@ -296,6 +296,38 @@
   flex-shrink: 0;
 }
 
+.custom-task-manager {
+  display: flex;
+  flex-direction: column;
+}
+
+.custom-task-summary {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.custom-task-meta {
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.custom-task-edit {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+}
+
+.custom-task-form-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.custom-task-form-actions .btn {
+  flex: 1;
+}
+
 .task-visibility {
   display: flex;
   flex-direction: column;

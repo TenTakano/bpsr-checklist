@@ -6,6 +6,7 @@ import { useHiddenTaskIds } from '../hooks/useHiddenTaskIds'
 import { useStore } from '../store/context'
 import type { Character } from '../store/schema'
 import type { Store } from '../store/types'
+import { CATEGORY_TITLES } from './messages'
 
 export function SummaryPanel() {
   const { store } = useStore()
@@ -16,14 +17,14 @@ export function SummaryPanel() {
     <section aria-label="全体進捗サマリー" className="summary-panel">
       <h2 className="summary-panel-heading">全体進捗</h2>
       <SummaryRow
-        title="デイリー"
+        title={CATEGORY_TITLES.daily}
         tasks={categoryTasks.daily}
         characters={store.characters}
         progress={store.progress}
         hiddenTaskIds={hiddenTaskIds}
       />
       <SummaryRow
-        title="ウィークリー"
+        title={CATEGORY_TITLES.weekly}
         tasks={categoryTasks.weekly}
         characters={store.characters}
         progress={store.progress}
@@ -31,7 +32,7 @@ export function SummaryPanel() {
       />
       {categoryTasks.milestone.length > 0 && (
         <SummaryRow
-          title="マイルストーン"
+          title={CATEGORY_TITLES.milestone}
           tasks={categoryTasks.milestone}
           characters={store.characters}
           progress={store.progress}
