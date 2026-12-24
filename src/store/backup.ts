@@ -5,7 +5,7 @@ import {
   saveStore,
   type SaveResult,
 } from './persistence'
-import { StoreSchema } from './schema'
+import { MAX_CUSTOM_TASKS, StoreSchema } from './schema'
 import { isTheme, THEME_STORAGE_KEY, type Theme } from './theme'
 import type { Store } from './types'
 
@@ -79,6 +79,9 @@ const exceedsImportLimits = (storeData: Store): boolean => {
     return true
   }
   if ((storeData.hiddenTaskIds?.length ?? 0) > MAX_IMPORT_HIDDEN_TASK_IDS) {
+    return true
+  }
+  if ((storeData.customTasks?.length ?? 0) > MAX_CUSTOM_TASKS) {
     return true
   }
   return false

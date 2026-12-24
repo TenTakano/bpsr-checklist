@@ -17,7 +17,7 @@ import {
   updateCustomTask,
 } from './actions'
 import { applyResets, reducer } from './reducer'
-import type { CustomTaskInput } from './schema'
+import { MAX_CUSTOM_TASKS, type CustomTaskInput } from './schema'
 
 const DAILY_TASK_ID = DAILY_TASKS[0].id
 const WEEKLY_TASK_ID = WEEKLY_TASKS[0].id
@@ -447,6 +447,38 @@ describe('reducer / custom tasks', () => {
     maxProgress: 3,
     category: 'milestone',
   }
+
+  it('stops adding at the limit', () => {
+    let store = emptyStore()
+    for (let count = 0; count < MAX_CUSTOM_TASKS; count += 1) {
+      store = reducer(store, addCustomTask(input))
+    }
+    expect(store.customTasks).toHaveLength(MAX_CUSTOM_TASKS)
+    expect(reducer(store, addCustomTask(input))).toBe(store)
+  })
+
+  it('keeps a check when a weekly task becomes daily', () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date('2026-02-02T03:00:00.000Z'))
+      const added = reducer(
+        storeWithCharacter(),
+        addCustomTask({ ...input, category: 'weekly' }),
+      )
+      const id = added.customTasks![0].id
+      const checked = reducer(added, setProgress('char-1', id, 1))
+
+      const twoDaysLater = new Date('2026-02-04T03:00:00.000Z')
+      vi.setSystemTime(twoDaysLater)
+      const daily = reducer(
+        checked,
+        updateCustomTask(id, { ...input, category: 'daily' }),
+      )
+      expect(applyResets(daily, twoDaysLater).progress['char-1'][id]).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
   it('adds a validated task and ignores invalid input or unknown ids', () => {
     const added = reducer(emptyStore(), addCustomTask(input))

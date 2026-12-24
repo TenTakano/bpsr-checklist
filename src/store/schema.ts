@@ -31,6 +31,9 @@ export const TaskOrderSchema = z.strictObject({
 export type TaskOrder = z.infer<typeof TaskOrderSchema>
 
 export const MAX_CUSTOM_TASK_LABEL_LENGTH = 50
+// Together with the project tasks this stays within the per-list import limits
+// in backup.ts, so an exported file can always be imported back.
+export const MAX_CUSTOM_TASKS = 200
 export const MAX_CUSTOM_TASK_PROGRESS = 1000
 export const CUSTOM_TASK_ID_PREFIX = 'custom:'
 const DEFAULT_CUSTOM_TASK_COLOR = 'grey'

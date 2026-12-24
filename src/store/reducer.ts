@@ -7,6 +7,7 @@ import {
   CUSTOM_TASK_ID_PREFIX,
   CustomTaskInputSchema,
   MAX_CHARACTER_NAME_LENGTH,
+  MAX_CUSTOM_TASKS,
   type Character,
   type CustomTask,
 } from './schema'
@@ -132,23 +133,23 @@ const updateCustomTaskInStore = (
   const progress = mapTaskEntries(store.progress, id, (value) =>
     Math.min(value, updated.maxProgress),
   )
-  // Restart the clock so that an old milestone check does not expire at once.
-  const startsResetting =
-    current.category === 'milestone' && updated.category !== 'milestone'
-  const checkedAt = startsResetting
-    ? Object.entries(progress)
-        .filter(([, tasks]) => Object.hasOwn(tasks, id))
-        .reduce<NonNullable<Store['checkedAt']>>(
-          (stamped, [characterId]) => ({
-            ...stamped,
-            [characterId]: {
-              ...stamped[characterId],
-              [id]: now.toISOString(),
-            },
-          }),
-          store.checkedAt ?? {},
-        )
-    : store.checkedAt
+  // Restart the clock so that an old check does not expire at once under a
+  // shorter reset cycle.
+  const checkedAt =
+    current.category !== updated.category
+      ? Object.entries(progress)
+          .filter(([, tasks]) => Object.hasOwn(tasks, id))
+          .reduce<NonNullable<Store['checkedAt']>>(
+            (stamped, [characterId]) => ({
+              ...stamped,
+              [characterId]: {
+                ...stamped[characterId],
+                [id]: now.toISOString(),
+              },
+            }),
+            store.checkedAt ?? {},
+          )
+      : store.checkedAt
   return {
     ...store,
     customTasks: store.customTasks?.map((task) =>
@@ -347,7 +348,8 @@ export const reducer = (store: Store, action: Action): Store => {
 
     case 'addCustomTask': {
       const input = CustomTaskInputSchema.safeParse(action.task)
-      if (!input.success) {
+      const customTasks = store.customTasks ?? []
+      if (!input.success || customTasks.length >= MAX_CUSTOM_TASKS) {
         return store
       }
       const customTask: CustomTask = {
@@ -356,7 +358,7 @@ export const reducer = (store: Store, action: Action): Store => {
       }
       return {
         ...store,
-        customTasks: [...(store.customTasks ?? []), customTask],
+        customTasks: [...customTasks, customTask],
       }
     }
 
