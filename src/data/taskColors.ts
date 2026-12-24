@@ -17,6 +17,8 @@ const COLOR_TOKEN_MAP = new Map<string, string>([
 
 const FALLBACK_TASK_COLOR = 'var(--task-color-neutral)'
 
+export const TASK_COLOR_TOKENS = [...COLOR_TOKEN_MAP.keys()]
+
 export const isTaskColorToken = (colorToken: string): boolean =>
   COLOR_TOKEN_MAP.has(colorToken)
 

@@ -36,7 +36,7 @@ export const MAX_CUSTOM_TASK_LABEL_LENGTH = 50
 export const MAX_CUSTOM_TASKS = 200
 export const MAX_CUSTOM_TASK_PROGRESS = 1000
 export const CUSTOM_TASK_ID_PREFIX = 'custom:'
-const DEFAULT_CUSTOM_TASK_COLOR = 'grey'
+export const DEFAULT_CUSTOM_TASK_COLOR = 'grey'
 
 export const CustomTaskInputSchema = z.strictObject({
   label: z.string().trim().min(1).max(MAX_CUSTOM_TASK_LABEL_LENGTH),
