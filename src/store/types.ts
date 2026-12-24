@@ -1,4 +1,4 @@
-import type { Character, TaskOrder } from './schema'
+import type { Character, CustomTask, TaskOrder } from './schema'
 
 // Store is the app's domain state type, distinct in shape from StoreSchema
 // (whose characters/progress fields hold pre-validation unknown values), so
@@ -14,4 +14,5 @@ export interface Store {
   hiddenTaskIds?: string[]
   detailedCountTaskIds?: string[]
   isRegressionRaidMerged?: boolean
+  customTasks?: CustomTask[]
 }

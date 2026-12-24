@@ -4,6 +4,7 @@ import { getTaskResetCycle } from '../data/taskLookup'
 import upstreamTasksDocument from '../data/upstreamTasks.json'
 import {
   CharacterSchema,
+  CustomTaskSchema,
   DetailedCountTaskIdsSchema,
   HiddenTaskIdsSchema,
   IsoDateTimeStringSchema,
@@ -13,6 +14,7 @@ import {
   StoreSchema,
   TaskOrderSchema,
   type Character,
+  type CustomTask,
 } from './schema'
 import type { Store } from './types'
 
@@ -126,6 +128,7 @@ const extraTopLevelFields = (
         key !== 'hiddenTaskIds' &&
         key !== 'detailedCountTaskIds' &&
         key !== 'isRegressionRaidMerged' &&
+        key !== 'customTasks' &&
         !UNSAFE_OBJECT_KEYS.has(key),
     ),
   )
@@ -172,6 +175,7 @@ const migrateResetState = (
   rawResetState: unknown,
   progress: Store['progress'],
   checkedAt: NonNullable<Store['checkedAt']>,
+  customTasks: Store['customTasks'],
 ): NonNullable<Store['checkedAt']> => {
   const resetState = ResetStateSchema.safeParse(rawResetState)
   if (!resetState.success) {
@@ -190,7 +194,9 @@ const migrateResetState = (
           checkedAt[characterId]?.[taskId],
           // Unknown ids get the older weekly start so that a revived task
           // does not bring back a stale check.
-          periodStartByCycle[getTaskResetCycle(taskId) ?? 'weekly'],
+          periodStartByCycle[
+            getTaskResetCycle(taskId, customTasks) ?? 'weekly'
+          ],
         ),
       ]),
     )
@@ -233,15 +239,33 @@ const rescueIsRegressionRaidMerged = (
   return result.success ? result.data : undefined
 }
 
+// Invalid and duplicated entries are dropped one by one so that the remaining
+// custom tasks survive.
+const rescueCustomTasks = (raw: unknown): Store['customTasks'] => {
+  if (!Array.isArray(raw)) {
+    return undefined
+  }
+  const customTasks = new Map<string, CustomTask>()
+  for (const candidate of raw) {
+    const result = CustomTaskSchema.safeParse(candidate)
+    if (result.success && !customTasks.has(result.data.id)) {
+      customTasks.set(result.data.id, result.data)
+    }
+  }
+  return [...customTasks.values()]
+}
+
 export const normalizeStoreData = (
   data: z.infer<typeof StoreSchema>,
 ): Store => {
   const characters = rescueCharacters(data.characters)
   const progress = rescueProgress(data.progress, characters)
+  const customTasks = rescueCustomTasks(data.customTasks)
   const checkedAt = migrateResetState(
     data.resetState,
     progress,
     rescueCheckedAt(data.checkedAt, progress),
+    customTasks,
   )
   const taskOrder = rescueTaskOrder(data.taskOrder)
   const hiddenTaskIds = rescueHiddenTaskIds(data.hiddenTaskIds)
@@ -263,6 +287,7 @@ export const normalizeStoreData = (
     hiddenTaskIds,
     detailedCountTaskIds,
     isRegressionRaidMerged,
+    customTasks,
   }
 }
 
@@ -345,16 +370,30 @@ export const diffRemovedProgress = (
 }
 
 // Entries can only disappear from a character that still exists through a
-// reset; removing a character is not one.
+// reset; removing a character or a custom task is not one.
 export const diffResetProgress = (
-  previous: Pick<Store, 'characters' | 'progress'>,
-  next: Pick<Store, 'characters' | 'progress'>,
+  previous: Pick<Store, 'characters' | 'progress' | 'customTasks'>,
+  next: Pick<Store, 'characters' | 'progress' | 'customTasks'>,
 ): Store['progress'] => {
   const previousIds = new Set(previous.characters.map(({ id }) => id))
   const nextIds = new Set(next.characters.map(({ id }) => id))
+  const nextCustomTaskIds = new Set(next.customTasks?.map(({ id }) => id))
+  const removedCustomTaskIds = new Set(
+    previous.customTasks
+      ?.map(({ id }) => id)
+      .filter((id) => !nextCustomTaskIds.has(id)),
+  )
   return Object.fromEntries(
-    Object.entries(
-      diffRemovedProgress(previous.progress, next.progress),
-    ).filter(([id]) => previousIds.has(id) && nextIds.has(id)),
+    Object.entries(diffRemovedProgress(previous.progress, next.progress))
+      .filter(([id]) => previousIds.has(id) && nextIds.has(id))
+      .map(([id, tasks]): [string, Record<string, number>] => [
+        id,
+        Object.fromEntries(
+          Object.entries(tasks).filter(
+            ([taskId]) => !removedCustomTaskIds.has(taskId),
+          ),
+        ),
+      ])
+      .filter(([, tasks]) => Object.keys(tasks).length > 0),
   )
 }

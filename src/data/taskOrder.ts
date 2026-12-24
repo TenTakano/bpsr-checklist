@@ -1,11 +1,6 @@
-import { DAILY_TASKS, WEEKLY_TASKS } from './projectTasksResolver'
+import type { CustomTask } from '../store/schema'
 import type { Task } from './taskSchema'
-import type { TaskCategory } from './taskLookup'
-
-const TASKS_BY_CATEGORY: Record<TaskCategory, Task[]> = {
-  daily: DAILY_TASKS,
-  weekly: WEEKLY_TASKS,
-}
+import { getCategoryTasks, type TaskCategory } from './taskLookup'
 
 export function resolveTaskOrder(
   tasks: Task[],
@@ -40,8 +35,9 @@ export function resolveTaskOrder(
 export function resolveTaskOrderIds(
   category: TaskCategory,
   order: string[] | undefined,
+  customTasks?: CustomTask[],
 ): string[] {
-  return resolveTaskOrder(TASKS_BY_CATEGORY[category], order).map(
+  return resolveTaskOrder(getCategoryTasks(category, customTasks), order).map(
     (task) => task.id,
   )
 }

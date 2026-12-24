@@ -33,7 +33,7 @@ export const TaskSchema = z.strictObject({
 export type UpstreamTask = z.infer<typeof TaskSchema>
 
 export type Task = UpstreamTask & {
-  resetCycle: ResetCycle
+  resetCycle: ResetCycle | null
   availableWeekdays?: number[]
 }
 

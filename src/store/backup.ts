@@ -72,7 +72,9 @@ const exceedsImportLimits = (storeData: Store): boolean => {
   }
   if (
     (storeData.taskOrder?.daily.length ?? 0) > MAX_IMPORT_TASK_ORDER_ENTRIES ||
-    (storeData.taskOrder?.weekly.length ?? 0) > MAX_IMPORT_TASK_ORDER_ENTRIES
+    (storeData.taskOrder?.weekly.length ?? 0) > MAX_IMPORT_TASK_ORDER_ENTRIES ||
+    (storeData.taskOrder?.milestone?.length ?? 0) >
+      MAX_IMPORT_TASK_ORDER_ENTRIES
   ) {
     return true
   }

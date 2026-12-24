@@ -25,8 +25,7 @@ export const RESET_EVALUATION_INTERVAL_MS = 60_000
 
 interface InitialState {
   store: Store
-  previousProgress: Store['progress']
-  previousCharacters: Store['characters']
+  previousStore: Store
   status: StoreStatus
   message: string | null
   corruptedRaw?: string
@@ -46,16 +45,14 @@ const resolveInitialState = (): InitialState => {
     case 'ok':
       return {
         store: applyResets(result.store, now),
-        previousProgress: result.store.progress,
-        previousCharacters: result.store.characters,
+        previousStore: result.store,
         status: 'ok',
         message: null,
       }
     case 'recovered':
       return {
         store: applyResets(result.store, now),
-        previousProgress: result.store.progress,
-        previousCharacters: result.store.characters,
+        previousStore: result.store,
         status: 'recovered',
         message: RECOVERED_MESSAGE,
         corruptedRaw: result.corruptedRaw,
@@ -64,8 +61,7 @@ const resolveInitialState = (): InitialState => {
       const initial = createInitialStore()
       return {
         store: applyResets(initial, now),
-        previousProgress: initial.progress,
-        previousCharacters: initial.characters,
+        previousStore: initial,
         status: 'readonly',
         message: READONLY_MESSAGE,
       }
@@ -82,8 +78,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
   const [overrideMessage, setOverrideMessage] = useState<string | null>(null)
   const backedUpRef = useRef(false)
-  const previousProgressRef = useRef(initial.previousProgress)
-  const previousCharactersRef = useRef(initial.previousCharacters)
+  const previousStoreRef = useRef(initial.previousStore)
 
   // evaluateReset dispatches through the raw `dispatch`, bypassing
   // guardedDispatch, so the displayed store still reflects resets even while
@@ -126,21 +121,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    const removedProgress = diffResetProgress(
-      {
-        characters: previousCharactersRef.current,
-        progress: previousProgressRef.current,
-      },
-      store,
-    )
-    previousCharactersRef.current = store.characters
-    previousProgressRef.current = store.progress
+    const removedProgress = diffResetProgress(previousStoreRef.current, store)
+    previousStoreRef.current = store
 
     if (Object.keys(removedProgress).length > 0) {
       const backupResult = backupResetSnapshot(removedProgress)
       if (backupResult.status === 'error') {
         // Backup failed: skip saving so localStorage keeps the pre-reset
-        // state. The refs above already advanced, so later unrelated saves
+        // state. The ref above already advanced, so later unrelated saves
         // are not blocked.
         queueMicrotask(() => {
           setOverrideMessage(SAVE_ERROR_MESSAGE)
