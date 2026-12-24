@@ -6,6 +6,7 @@ import { getTaskLabel } from '../data/taskLabel'
 import {
   ALL_TASKS_WEEKDAY,
   emptyStore,
+  customTask,
   storeWithCharacter,
 } from '../test/fixtures'
 import { setTaskDetailedCount, setTaskHidden } from '../store/actions'
@@ -137,5 +138,23 @@ describe('TaskVisibility / detailed count checkbox', () => {
     expect(dispatch).toHaveBeenCalledWith(
       setTaskDetailedCount(COUNTER_TASK_ID, false),
     )
+  })
+})
+
+describe('TaskVisibility / custom tasks', () => {
+  it('lists custom tasks, including a milestone section', () => {
+    renderWithContext({
+      store: {
+        ...storeWithCharacter(),
+        customTasks: [customTask('weekly'), customTask('milestone')],
+      },
+    })
+
+    expect(
+      screen.getByRole('heading', { name: 'マイルストーン' }),
+    ).toBeInTheDocument()
+    for (const label of ['Custom weekly', 'Custom milestone']) {
+      expect(screen.getByLabelText(label)).toBeChecked()
+    }
   })
 })

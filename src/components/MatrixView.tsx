@@ -11,10 +11,10 @@ import { resolveTaskColor } from '../data/taskColors'
 import { getTaskLabel, splitTaskLabel } from '../data/taskLabel'
 import type { TaskCategory } from '../data/taskLookup'
 import { resolveTaskOrder } from '../data/taskOrder'
-import { DAILY_TASKS, WEEKLY_TASKS } from '../data/projectTasksResolver'
 import type { Task } from '../data/taskSchema'
 import { summarizeCategoryProgress } from '../domain/progressSummary'
 import { isTaskComplete, readProgressValue } from '../domain/taskProgress'
+import { useCategoryTasks } from '../hooks/useCategoryTasks'
 import { useHiddenTaskIds } from '../hooks/useHiddenTaskIds'
 import { moveTask, setProgress } from '../store/actions'
 import { useStore, type StoreContextValue } from '../store/context'
@@ -41,6 +41,7 @@ export function MatrixView({ onOpenTaskVisibility }: MatrixViewProps) {
   const isReadOnly = status === 'readonly'
   const characters = store.characters
   const hiddenTaskIds = useHiddenTaskIds()
+  const categoryTasks = useCategoryTasks()
 
   if (characters.length === 0) {
     return (
@@ -55,7 +56,7 @@ export function MatrixView({ onOpenTaskVisibility }: MatrixViewProps) {
       <MatrixSection
         title="デイリー"
         section="daily"
-        tasks={DAILY_TASKS}
+        tasks={categoryTasks.daily}
         taskOrder={store.taskOrder?.daily}
         hiddenTaskIds={hiddenTaskIds}
         detailedCountTaskIds={store.detailedCountTaskIds}
@@ -70,7 +71,7 @@ export function MatrixView({ onOpenTaskVisibility }: MatrixViewProps) {
       <MatrixSection
         title="ウィークリー"
         section="weekly"
-        tasks={WEEKLY_TASKS}
+        tasks={categoryTasks.weekly}
         taskOrder={store.taskOrder?.weekly}
         hiddenTaskIds={hiddenTaskIds}
         detailedCountTaskIds={store.detailedCountTaskIds}
@@ -82,6 +83,23 @@ export function MatrixView({ onOpenTaskVisibility }: MatrixViewProps) {
           onOpenTaskVisibility('weekly', trigger)
         }
       />
+      {categoryTasks.milestone.length > 0 && (
+        <MatrixSection
+          title="マイルストーン"
+          section="milestone"
+          tasks={categoryTasks.milestone}
+          taskOrder={store.taskOrder?.milestone}
+          hiddenTaskIds={hiddenTaskIds}
+          detailedCountTaskIds={store.detailedCountTaskIds}
+          characters={characters}
+          progress={store.progress}
+          isReadOnly={isReadOnly}
+          dispatch={dispatch}
+          onOpenTaskVisibility={(trigger) =>
+            onOpenTaskVisibility('milestone', trigger)
+          }
+        />
+      )}
     </section>
   )
 }

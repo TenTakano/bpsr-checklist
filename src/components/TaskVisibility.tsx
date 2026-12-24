@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { formatAvailableWeekdays, getTaskLabel } from '../data/taskLabel'
 import type { TaskCategory } from '../data/taskLookup'
-import { DAILY_TASKS, WEEKLY_TASKS } from '../data/projectTasksResolver'
 import type { Task } from '../data/taskSchema'
 import { getUnselectedRaidTaskIds } from '../domain/unavailableTasks'
+import { useCategoryTasks } from '../hooks/useCategoryTasks'
 import {
   setRegressionRaidMerged,
   setTaskDetailedCount,
@@ -15,6 +15,7 @@ type Dispatch = StoreContextValue['dispatch']
 
 export function TaskVisibility() {
   const { store, status, dispatch } = useStore()
+  const categoryTasks = useCategoryTasks()
   const isReadOnly = status === 'readonly'
   const hiddenTaskIds = new Set(store.hiddenTaskIds ?? [])
   const detailedCountTaskIds = new Set(store.detailedCountTaskIds ?? [])
@@ -28,7 +29,7 @@ export function TaskVisibility() {
       <TaskVisibilitySection
         title="デイリー"
         category="daily"
-        tasks={listedTasks(DAILY_TASKS)}
+        tasks={listedTasks(categoryTasks.daily)}
         hiddenTaskIds={hiddenTaskIds}
         detailedCountTaskIds={detailedCountTaskIds}
         isReadOnly={isReadOnly}
@@ -37,7 +38,7 @@ export function TaskVisibility() {
       <TaskVisibilitySection
         title="ウィークリー"
         category="weekly"
-        tasks={listedTasks(WEEKLY_TASKS)}
+        tasks={listedTasks(categoryTasks.weekly)}
         hiddenTaskIds={hiddenTaskIds}
         detailedCountTaskIds={detailedCountTaskIds}
         isReadOnly={isReadOnly}
@@ -62,6 +63,17 @@ export function TaskVisibility() {
           </label>
         </div>
       </TaskVisibilitySection>
+      {categoryTasks.milestone.length > 0 && (
+        <TaskVisibilitySection
+          title="マイルストーン"
+          category="milestone"
+          tasks={categoryTasks.milestone}
+          hiddenTaskIds={hiddenTaskIds}
+          detailedCountTaskIds={detailedCountTaskIds}
+          isReadOnly={isReadOnly}
+          dispatch={dispatch}
+        />
+      )}
     </section>
   )
 }

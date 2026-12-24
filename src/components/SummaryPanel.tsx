@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { DAILY_TASKS, WEEKLY_TASKS } from '../data/projectTasksResolver'
 import type { Task } from '../data/taskSchema'
 import { summarizeCategoryProgress } from '../domain/progressSummary'
+import { useCategoryTasks } from '../hooks/useCategoryTasks'
 import { useHiddenTaskIds } from '../hooks/useHiddenTaskIds'
 import { useStore } from '../store/context'
 import type { Character } from '../store/schema'
@@ -10,24 +10,34 @@ import type { Store } from '../store/types'
 export function SummaryPanel() {
   const { store } = useStore()
   const hiddenTaskIds = useHiddenTaskIds()
+  const categoryTasks = useCategoryTasks()
 
   return (
     <section aria-label="全体進捗サマリー" className="summary-panel">
       <h2 className="summary-panel-heading">全体進捗</h2>
       <SummaryRow
         title="デイリー"
-        tasks={DAILY_TASKS}
+        tasks={categoryTasks.daily}
         characters={store.characters}
         progress={store.progress}
         hiddenTaskIds={hiddenTaskIds}
       />
       <SummaryRow
         title="ウィークリー"
-        tasks={WEEKLY_TASKS}
+        tasks={categoryTasks.weekly}
         characters={store.characters}
         progress={store.progress}
         hiddenTaskIds={hiddenTaskIds}
       />
+      {categoryTasks.milestone.length > 0 && (
+        <SummaryRow
+          title="マイルストーン"
+          tasks={categoryTasks.milestone}
+          characters={store.characters}
+          progress={store.progress}
+          hiddenTaskIds={hiddenTaskIds}
+        />
+      )}
     </section>
   )
 }
